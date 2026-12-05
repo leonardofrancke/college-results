@@ -107,7 +107,7 @@ describe('keyboard, names and states', () => {
     assert.equal(await active(p), 'main-content');
     const nav = await p.$$eval('nav a.nav-link', a => a.map(x => [x.getAttribute('href'), x.getAttribute('aria-current')]));
     assert.deepEqual(nav, [['/', 'page'], ['/?view=numbers', null], ['/?view=students', null], ['/?page=submit', null]]);
-    assert.deepEqual(await p.$$eval('h1', h => h.filter(x => x.offsetParent).map(x => x.textContent)), ['Live Oak college results, Class of 2026']);
+    assert.deepEqual(await p.$$eval('h1', h => h.filter(x => x.offsetParent).map(x => x.textContent)), ['Live Oak Class of 2026 college results']);
     await p.focus('#nav-submit');
     await p.keyboard.press('Enter');
     await p.waitForSelector('#page-submit.active');
@@ -1003,8 +1003,9 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
     const p = await page({ detail: '2', path: '/?schools=T20' });
     const line = p.locator('#chart-scope');
     assert.ok(await line.isVisible(), 'scope line visible in Detailed');
-    assert.match(await line.textContent(), /Class of 2026 · \d+ students? .*shared voluntarily/);
-    const n = +(await line.textContent()).match(/· (\d+) student/)[1];
+    // Since Dec 5 the page title gives the class; this line gives the narrower group.
+    assert.match(await line.textContent(), /\d+ students? who applied to a top-20 college · shared voluntarily/);
+    const n = +(await line.textContent()).match(/(\d+) student/)[1];
     assert.equal(/Too few reports to draw a conclusion/.test(await line.textContent()), n < 5);
     await p.click('[data-detail-set="1"]');
     assert.equal(await line.isVisible(), false, 'hidden in Simple, where the lede says it');
@@ -1092,10 +1093,8 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
     const legend = await p.$$eval('#legend .legend-item b', b => b.reduce((s, x) => s + +x.textContent, 0));
     assert.equal(legend, dots, 'legend totals equal the marks drawn');
     assert.equal(await p.textContent('#chart-col-count'), `1 college · ${dots} decisions`);
-    assert.ok(await p.isVisible('#glance-scope'));
-    assert.match(await p.textContent('#glance-scope'), /cover the whole view.*“sjsu”/);
-    await p.fill('#college-search', '');
-    await p.waitForFunction(() => document.getElementById('glance-scope').hidden);
+    // At a glance (whole-view totals) is not on the Colleges tab, so nothing beside the chart contradicts it.
+    assert.equal(await p.isVisible('#summary'), false);
     assert.deepEqual(p.errors, []);
     await p.context().close();
   });
@@ -1177,6 +1176,34 @@ describe('Chart / Table and one suggestion per college (Dec 5 review, second pas
     await p.fill('#cn-0', 'monterey');
     const sug = await p.$$eval('#sug-0 .sug-item', s => s.map(x => x.textContent));
     assert.equal(sug.filter(x => /monterey bay|csumb/i.test(x)).length, 1, sug.join(', '));
+    await p.context().close();
+  });
+});
+
+describe('results first screen, design pass (Dec 5)', () => {
+  test('a visible title with the class size; At a glance lives on Numbers', async () => {
+    const p = await page({ detail: '2' });
+    assert.ok(await p.isVisible('#results-title'));
+    assert.match(await p.textContent('#page-cohort'), /^\d+ students? shared their results$/);
+    assert.equal(await p.isVisible('#summary'), false, 'not beside the chart');
+    assert.ok(await p.isVisible('.about .share'), 'the actions stay');
+    await p.click('.nav-link[data-view="numbers"]');
+    assert.ok(await p.isVisible('#summary'));
+    await p.context().close();
+  });
+
+  test('on a phone, View holds the level switch and every outcome is in the legend', async () => {
+    const p = await page({ detail: '2', viewport: { width: 390, height: 844 } });
+    assert.equal(await p.isVisible('#detail'), false);
+    await p.click('#view-toggle');
+    assert.equal(await p.getAttribute('#view-toggle', 'aria-expanded'), 'true');
+    assert.ok(await p.isVisible('#detail'));
+    for (const b of await p.$$('#legend .legend-item')) assert.ok(await b.isVisible());
+    const box = await p.$eval('#legend', e => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+    assert.ok(box.sw <= box.cw + 1, 'legend does not scroll sideways');
+    assert.match(await p.textContent('#chart-main .c-row:not(.c-axis) .c-count'), /of \d+ admitted/);
+    await p.click('[data-detail-set="3"]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.detail), '3');
     await p.context().close();
   });
 });

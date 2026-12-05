@@ -46,6 +46,8 @@ async function driveForm(p) {
   await p.keyboard.press('Tab'); await p.waitForTimeout(400);
   // Since 2026-12-04 a new row starts with no decision, so it has to be picked.
   await p.selectOption('#cd-0', 'Accepted');
+  // Since 2026-12-05 the round starts as "Not sure" (sent as null); pick it.
+  await p.selectOption('#cat-0', 'RD');
   await p.click('#cr-0 .college-more summary');
   await p.check('#en-0');
   await p.click('.add-college-btn');
@@ -191,6 +193,50 @@ test('the same college under another name is caught on the second card', async (
   const msg = 'San Jose State is the same college as SJSU, already on your list. Remove one of them.';
   assert.deepEqual(await p.$$eval('#form-errors li', l => l.map(x => x.textContent)), [msg]);
   assert.equal(await p.textContent('#cn-1-err'), msg);
+  await ctx.close();
+});
+
+test('the form leads with every college; the round starts as Not sure and is sent as null', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  let posted = null;
+  await p.route('**/api/submissions', r => {
+    if (r.request().method() !== 'POST') return r.continue();
+    posted = r.request().postDataJSON();
+    r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"inserted":1}' });
+  });
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cn-0');
+  assert.equal(await p.textContent('.form-lead'), 'Add every college you applied to *');
+  const top = sel => p.$eval(sel, e => e.getBoundingClientRect().top);
+  assert.ok(await top('#cr-0') < 844, 'first college card on the first screen');
+  assert.ok(await top('#cr-0') < await top('#f-gpa'), 'colleges before profile questions');
+  assert.ok(await top('#f-gpa') < await top('#f-sat'), 'GPA before the optional details');
+  assert.match(await p.textContent('label[for="f-apps"]'), /Optional/);
+  assert.equal(await p.inputValue('#cat-0'), '', 'no round preselected');
+  await p.fill('#cn-0', 'UC Davis');
+  await p.selectOption('#cd-0', 'Accepted');
+  await p.fill('#f-gpa', '3.6');
+  await p.fill('#f-gpa-w', '4.1');
+  await p.check('#f-consent');
+  await p.click('#submit-btn');
+  await p.waitForFunction(() => localStorage.getItem('cr_submitted') === '1');
+  assert.equal(posted.colleges[0].decision_type, null);
+  await ctx.close();
+});
+
+test('progress counts different colleges, not rows', async () => {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cn-0');
+  await p.fill('#f-apps', '2');
+  await p.fill('#cn-0', 'SJSU');
+  await p.click('.add-college-btn');
+  await p.fill('#cn-1', 'San Jose State');
+  assert.equal(await p.textContent('#apps-progress'), '1 of 2 entered. One college is listed twice.');
+  await p.fill('#cn-1', 'UC Davis');
+  assert.equal(await p.textContent('#apps-progress'), 'All 2 entered.');
   await ctx.close();
 });
 

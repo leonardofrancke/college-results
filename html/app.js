@@ -683,7 +683,11 @@ function renderSummary(rows) {
   // The lede is only shown in Simple, so Detailed and Everything repeat the
   // cohort and the small-sample warning right above the chart.
   const scopeLine = document.getElementById('chart-scope');
-  scopeLine.textContent = n ? `Class of 2026 · ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}${all ? '' : ' who applied to ' + noun} · shared voluntarily` : '';
+  // The page title already gives the whole class; this line appears only when
+  // the chart covers fewer students than that, or too few to go on.
+  scopeLine.textContent = n && (slmFilter || !all || n < MIN_RATE_N) ? `${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}${all ? '' : ' who applied to ' + noun} · shared voluntarily` : '';
+  const cohort = new Set(allData.filter(r => r.grad_year == 2026).map(studentKey)).size;
+  document.getElementById('page-cohort').textContent = cohort ? `${cohort} student${cohort !== 1 ? 's' : ''} shared their results` : '';
   if (n && n < MIN_RATE_N) scopeLine.prepend(Object.assign(document.createElement('b'), { textContent: 'Too few reports to draw a conclusion.' }), ' ');
   document.getElementById('lede').textContent = !n ? el.textContent
     : `${n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : ''}Class of 2026, shared voluntarily: ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}, ${answers} answer${answers !== 1 ? 's' : ''} from colleges. Each dot is one answer, placed by that student's ${METRICS[activeChartType].label}.`;
@@ -994,10 +998,7 @@ function buildChart(opts) {
 
   document.getElementById('chart-col-count').textContent = simple || !total ? ''
     : `${total} college${total !== 1 ? 's' : ''} · ${shown.length} decision${shown.length !== 1 ? 's' : ''}`;
-  // At a glance keeps the whole view's totals; say so while a search narrows the chart.
-  const glanceScope = document.getElementById('glance-scope');
-  glanceScope.hidden = !searchFilter;
-  glanceScope.textContent = searchFilter ? `These totals cover the whole view. The chart shows only colleges matching “${(document.getElementById('college-search').value || '').trim() || searchFilter}”.` : '';
+
   document.getElementById('chart-axis-title').hidden = !cols.length;
   document.getElementById('chart-instructions').textContent = simple
     ? 'Each kind of school is a button that opens or closes its colleges. Use Up and Down arrow keys to move between rows, Enter on a college to open its details, and Right arrow to step through its decisions. Escape hides a decision\'s details.'
@@ -1092,7 +1093,7 @@ function buildChart(opts) {
       ${type ? `<span class="c-star c-caret" aria-hidden="true"><svg><use href="#i-caret"/></svg></span>` : ''}<button type="button" class="c-star"${type ? ' hidden' : ''} data-save="${escHtml(g.key)}" tabindex="-1" aria-pressed="${saved.has(g.key)}" aria-label="Save ${escHtml(g.name)}"><svg aria-hidden="true"><use href="#i-star"/></svg></button>
       <button type="button" class="c-name" data-col="${i}" data-focus-key="col:${escHtml(g.key)}" tabindex="${i === roving ? 0 : -1}" ${type ? `aria-expanded="${g.open}"` : ''} aria-label="${escHtml(g.name)}, ${shown.length} answer${shown.length !== 1 ? 's' : ''}: ${summary}. ${sub ? sub + '. ' : ''}${type ? (g.open ? 'Hide colleges' : 'Show colleges') : 'Open details'}"><span>${escHtml(g.name)}</span>${type ? '' : '<svg class="c-go" aria-hidden="true"><use href="#i-caret"/></svg>'}${sub ? `<small class="c-sub">${sub}</small>` : ''}</button>
       <div class="c-plot"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${escHtml(g.name)} decisions">${s}</svg></div>
-      <div class="c-count" aria-hidden="true">${t.n ? `<b>${t.yes}</b> of ${t.n}` : '–'}</div>
+      <div class="c-count" aria-hidden="true">${t.n ? `<b>${t.yes}</b> of ${t.n}<span class="c-count-l"> admitted</span>` : '–'}</div>
     </div>`;
   });
   el.insertAdjacentHTML('beforeend', html);
@@ -2079,7 +2080,7 @@ function getKnownColleges() {
   });
   return [...byKey.values()].sort();
 }
-function addCollege(name='', decision='', decisionType='RD', schoolType='University', enrolling='', scholarship='', sport='') {
+function addCollege(name='', decision='', decisionType='', schoolType='University', enrolling='', scholarship='', sport='') {
   const id = collegeCount++;
   const div = document.createElement('div');
   div.id = `cr-${id}`;
@@ -2108,7 +2109,7 @@ function addCollege(name='', decision='', decisionType='RD', schoolType='Univers
     </div>
     <div class="college-row-decision">
       <label for="cat-${id}">Application round</label>
-      <select id="cat-${id}">${opt('RD', decisionType, 'Regular Decision')}${opt('EA', decisionType, 'Early Action')}${opt('ED', decisionType, 'Early Decision')}${opt('Rolling', decisionType, 'Rolling')}</select>
+      <select id="cat-${id}">${opt('', decisionType, 'Not sure')}${opt('RD', decisionType, 'Regular Decision')}${opt('EA', decisionType, 'Early Action')}${opt('ED', decisionType, 'Early Decision')}${opt('Rolling', decisionType, 'Rolling')}</select>
     </div>
     <details class="college-more"${extras ? ' open' : ''}>
       <summary>Optional details<span class="college-more-hint"></span></summary>
@@ -2209,12 +2210,16 @@ function renumberColleges() {
 function updateAppsProgress() {
   const el = document.getElementById('apps-progress');
   if (!el) return;
-  const named = [...document.querySelectorAll('#college-inputs .college-row-name input')].filter(i => i.value.trim()).length;
+  // Distinct colleges, by the same key as the chart: "SJSU" and "San Jose
+  // State" are one college, so they don't make a list look complete.
+  const names = [...document.querySelectorAll('#college-inputs .college-row-name input')].map(i => i.value.trim()).filter(Boolean);
+  const named = new Set(names.map(n => canonKey(n) || n.toLowerCase())).size, twice = names.length - named;
   const total = parseInt(document.getElementById('f-apps').value);
-  const msg = !(total >= 1 && total <= 60) ? ''
-    : named === total ? `All ${total} entered.`
-    : named > total ? `${named} entered, more than the ${total} you applied to.`
-    : `${named} of ${total} entered. You can submit now and add the rest when decisions arrive.`;
+  const dup = twice ? ` ${twice === 1 ? 'One college is' : `${twice} colleges are`} listed twice.` : '';
+  const msg = !(total >= 1 && total <= 60) ? (twice ? dup.trim() : '')
+    : named === total ? `All ${total} entered.${dup}`
+    : named > total ? `${named} entered, more than the ${total} you applied to.${dup}`
+    : `${named} of ${total} entered.${dup || ' You can submit now and add the rest when decisions arrive.'}`;
   if (el.textContent !== msg) el.textContent = msg;
 }
 // What's set under "Optional details", so a closed section still shows it.
@@ -2320,10 +2325,10 @@ async function loadExistingSubmission() {
       document.getElementById('f-year').value = '2026';
       if (r.essay_rating) document.getElementById('f-essay').value = r.essay_rating;
       document.getElementById('f-apps').value = r.apps_total || '';
-      data.forEach(row => addCollege(row.college_name||'', DECISIONS.includes(row.decision) ? row.decision : '', row.decision_type||'RD', row.school_type||'University', row.enrolling||'', row.scholarship||'', row.sport||''));
+      data.forEach(row => addCollege(row.college_name||'', DECISIONS.includes(row.decision) ? row.decision : '', row.decision_type||'', row.school_type||'University', row.enrolling||'', row.scholarship||'', row.sport||''));
       document.getElementById('submit-btn').textContent = 'Update Submission';
-      document.getElementById('form-title').textContent = 'Edit your Submission';
-      document.getElementById('form-subtitle').textContent = 'Update your results below.';
+      document.getElementById('form-title').textContent = 'Edit your college results';
+      document.getElementById('form-subtitle').textContent = 'Add schools you left out and update decisions as they arrive.';
       document.getElementById('anon-badge').style.display = 'none';
       document.getElementById('delete-wrap').style.display = 'block';
     } else {
@@ -2335,7 +2340,7 @@ async function loadExistingSubmission() {
       addCollege();
       document.getElementById('submit-btn').textContent = 'Submit';
       document.getElementById('form-title').textContent = 'Add your college results';
-      document.getElementById('form-subtitle').textContent = 'Share your decisions to help future Live Oak students.';
+      document.getElementById('form-subtitle').textContent = 'Include acceptances, rejections, waitlists, and schools you\'re still waiting on. You can come back to add or update decisions.';
       document.getElementById('anon-badge').style.display = 'flex';
       document.getElementById('delete-wrap').style.display = 'none';
     }
@@ -2584,6 +2589,12 @@ function bindUi() {
   // Filters: school categories and the rest of "Students like you". Simple
   // has neither, so the button moves to Detailed first. Wide screens show both
   // in place (the button hides there), so focus goes to the categories.
+  // Phones keep Simple / Detailed / Everything behind View outside Simple.
+  $('view-toggle').addEventListener('click', () => {
+    const open = $('zoom').classList.toggle('open');
+    $('view-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) ($('detail').querySelector('[aria-pressed="true"]') || $('detail').querySelector('button')).focus();
+  });
   $('slm-toggle').addEventListener('click', () => {
     if (detail === 1) setDetail(2);
     if (matchMedia('(min-width: 1081px)').matches) {
@@ -2929,7 +2940,7 @@ function initStatsDisclaimerGate() {
       openModal('stats-disclaimer-modal', { fallback: 'stats-heading' });
       statsGateObserver.unobserve(e.target);
     });
-  }, { threshold: 0, rootMargin: '0px 0px -60% 0px' });
+  }, { threshold: 0, rootMargin: '0px 0px -35% 0px' });
   statsGateObserver.observe(target);
 }
 function acknowledgeStatsDisclaimer() {

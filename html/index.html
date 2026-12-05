@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=5beb33bc" rel="stylesheet">
+<link href="/app.css?v=a9840eae" rel="stylesheet">
 <script src="/boot.js?v=8156a371"></script>
 </head>
 <body>
@@ -110,7 +110,6 @@
 
   <!-- ── RESULTS PAGE ── -->
   <div class="page active" id="page-results" data-view="colleges">
-    <h1 class="sr-only" id="results-title" tabindex="-1">Live Oak college results, Class of 2026</h1>
     <div class="load-status" id="load-status"></div>
     <div class="saved-note" id="saved-note" hidden>
       <p id="saved-note-text" role="status"></p>
@@ -119,6 +118,10 @@
     </div>
 
     <div class="top">
+    <div class="page-head">
+      <h1 class="page-title" id="results-title" tabindex="-1"><span class="sr-only">Live Oak </span>Class of 2026 college results</h1>
+      <p class="page-cohort" id="page-cohort"></p>
+    </div>
     <div class="start" id="start">
       <div class="start-find">
         <label for="college-search">Find a college</label>
@@ -131,6 +134,7 @@
         <select id="slm-gpa-range" form="slm-form"><option value="0.2">±0.2</option><option value="0.3" selected>±0.3</option><option value="0.5">±0.5</option></select>
       </div>
       <button type="button" class="slm-toggle" id="slm-toggle" aria-expanded="false" aria-controls="filters">Filters<span id="slm-toggle-n"></span></button>
+      <button type="button" class="slm-toggle view-toggle" id="view-toggle" aria-expanded="false" aria-controls="zoom">View</button>
       <p class="slm-status" id="slm-status" role="status" aria-live="polite"></p>
     </div>
     <p class="lede" id="lede">Loading results…</p>
@@ -245,7 +249,6 @@
         <section class="sheet about" aria-labelledby="about-heading">
           <h2 id="about-heading">At a glance</h2>
           <p class="page-meta" id="page-meta">Class of 2026</p>
-          <p class="glance-scope" id="glance-scope" hidden></p>
           <p class="summary" id="summary">Loading results…</p>
           <div class="field" aria-hidden="true"><div class="field-marks" id="field-marks"></div><div class="field-key" id="field-key"></div></div>
           <button type="button" class="btn-quiet cta" data-action="cta-share">Add your results</button>
@@ -259,91 +262,94 @@
   <div class="page" id="page-submit">
     <div class="form-wrap">
       <h1 class="form-title" id="form-title">Add your college results</h1>
-      <div class="form-subtitle" id="form-subtitle">Add every school you applied to. Acceptances, rejections, and waitlists all help future Live Oak students.</div>
+      <h2 class="form-lead" id="college-decisions-label">Add every college you applied to <span class="req" aria-hidden="true">*</span></h2>
+      <p class="form-subtitle" id="form-subtitle">Include acceptances, rejections, waitlists, and schools you're still waiting on. You can come back to add or update decisions.</p>
       <div class="anon-note" id="anon-badge">🔒 No name, email, or login — never stored</div>
       <div class="success-msg" id="success-msg" role="status" aria-live="polite">Saved!</div>
       <div class="form-errors" id="form-errors" role="alert" tabindex="-1" hidden></div>
       <p class="draft-note" id="draft-note" hidden>Your unsaved changes are still here. Submit to save them.</p>
 
-      <div class="form-row" style="margin-bottom:15px;">
-        <div class="form-group" style="margin:0;">
-          <label for="f-year">Graduation year <span class="req">*</span></label>
-          <select id="f-year">
-            <option value="2026" selected>2026</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label for="f-gpa">Unweighted GPA <span class="req">*</span></label>
-          <input type="number" inputmode="decimal" id="f-gpa" step="0.01" min="1" max="4" placeholder="1.0 – 4.0">
-        </div>
-        <div class="form-group">
-          <label for="f-gpa-w">Weighted GPA <span class="req">*</span></label>
-          <input type="number" inputmode="decimal" id="f-gpa-w" step="0.01" min="1" max="5" placeholder="1.0 – 5.0">
-        </div>
-      </div>
-
-      <div class="form-row-3">
-        <div class="form-group">
-          <label for="f-sat">SAT score</label>
-          <input type="number" inputmode="numeric" id="f-sat" min="400" max="1600" step="10" placeholder="e.g. 1480">
-        </div>
-        <div class="form-group">
-          <label for="f-act">ACT score</label>
-          <input type="number" inputmode="numeric" id="f-act" min="1" max="36" placeholder="e.g. 33">
-        </div>
-        <div class="form-group">
-          <label for="f-rank">Class rank</label>
-          <input type="number" inputmode="numeric" id="f-rank" placeholder="e.g. 15">
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label for="f-essay">Essay rating</label>
-          <select id="f-essay">
-            <option value="">Optional</option>
-            <option value="1">1 — Below average</option>
-            <option value="2">2 — Average</option>
-            <option value="3">3 — Good</option>
-            <option value="4">4 — Strong</option>
-            <option value="5">5 — Exceptional</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="f-major">Intended major</label>
-        <div class="major-wrap">
-          <input type="text" id="f-major" placeholder="e.g. Computer Science" autocomplete="off"
-            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="major-sug"
-            oninput="showMajorSuggestions()" onkeydown="suggestionKey(event)" onblur="setTimeout(hideMajorSuggestions,350)">
-          <div class="sug-drop" id="major-sug" role="listbox" aria-label="Matching majors" data-for="f-major"></div>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="f-ecs">Extracurriculars</label>
-        <textarea id="f-ecs" placeholder="e.g. Varsity soccer captain, robotics club, part-time job at local bakery"></textarea>
-      </div>
-
-      <label class="form-check">
-        <input type="checkbox" id="f-first-gen"> First-generation college student
-      </label>
-
-      <div class="form-group">
-        <div class="form-label" id="college-decisions-label">College decisions <span class="req">*</span></div>
-        <div class="form-hint">Include every school you applied to, not just where you got in. Rejections and waitlists matter just as much.</div>
+      <section class="form-group form-section form-colleges" aria-labelledby="college-decisions-label">
         <div class="apps-total">
-          <label for="f-apps">How many colleges did you apply to?</label>
+          <label for="f-apps">How many colleges did you apply to? <span class="opt">Optional</span></label>
           <input type="number" inputmode="numeric" id="f-apps" min="1" max="60" placeholder="e.g. 9" oninput="updateAppsProgress()">
         </div>
-        <p class="apps-progress" id="apps-progress" aria-live="polite"></p>
         <div id="college-inputs" role="group" aria-labelledby="college-decisions-label"></div>
-        <button type="button" class="add-college-btn" onclick="addCollege()">+ Add another college</button>
-      </div>
+        <div class="form-add-row">
+          <button type="button" class="add-college-btn" onclick="addCollege()">+ Add another college</button>
+          <p class="apps-progress" id="apps-progress" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="form-section" aria-labelledby="form-about-title">
+        <h2 class="form-section-title" id="form-about-title">About you</h2>
+        <div class="form-row" style="margin-bottom:15px;">
+          <div class="form-group" style="margin:0;">
+            <label for="f-year">Graduation year <span class="req">*</span></label>
+            <select id="f-year">
+              <option value="2026" selected>2026</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-gpa">Unweighted GPA <span class="req">*</span></label>
+            <input type="number" inputmode="decimal" id="f-gpa" step="0.01" min="1" max="4" placeholder="1.0 – 4.0">
+          </div>
+          <div class="form-group">
+            <label for="f-gpa-w">Weighted GPA <span class="req">*</span></label>
+            <input type="number" inputmode="decimal" id="f-gpa-w" step="0.01" min="1" max="5" placeholder="1.0 – 5.0">
+          </div>
+        </div>
+      </section>
+
+      <fieldset class="form-section form-optional">
+        <legend class="form-section-title">Optional profile details</legend>
+        <p class="form-section-note">Skip anything you'd rather not share.</p>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="f-sat">SAT score</label>
+            <input type="number" inputmode="numeric" id="f-sat" min="400" max="1600" step="10" placeholder="e.g. 1480">
+          </div>
+          <div class="form-group">
+            <label for="f-act">ACT score</label>
+            <input type="number" inputmode="numeric" id="f-act" min="1" max="36" placeholder="e.g. 33">
+          </div>
+          <div class="form-group">
+            <label for="f-rank">Class rank</label>
+            <input type="number" inputmode="numeric" id="f-rank" placeholder="e.g. 15">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-essay">Essay rating</label>
+            <select id="f-essay">
+              <option value="">Optional</option>
+              <option value="1">1 — Below average</option>
+              <option value="2">2 — Average</option>
+              <option value="3">3 — Good</option>
+              <option value="4">4 — Strong</option>
+              <option value="5">5 — Exceptional</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="f-major">Intended major</label>
+          <div class="major-wrap">
+            <input type="text" id="f-major" placeholder="e.g. Computer Science" autocomplete="off"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="major-sug"
+              oninput="showMajorSuggestions()" onkeydown="suggestionKey(event)" onblur="setTimeout(hideMajorSuggestions,350)">
+            <div class="sug-drop" id="major-sug" role="listbox" aria-label="Matching majors" data-for="f-major"></div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="f-ecs">Extracurriculars</label>
+          <textarea id="f-ecs" placeholder="e.g. Varsity soccer captain, robotics club, part-time job at local bakery"></textarea>
+        </div>
+        <label class="form-check">
+          <input type="checkbox" id="f-first-gen"> First-generation college student
+        </label>
+      </fieldset>
 
       <label class="form-check">
         <input type="checkbox" id="f-consent"> I understand these results will be shown publicly on this site without my name, and I can delete them at any time.
@@ -378,7 +384,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=d07c5a60"></script>
+<script src="/app.js?v=611e8861"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">
