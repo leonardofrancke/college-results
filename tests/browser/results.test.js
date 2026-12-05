@@ -242,7 +242,14 @@ describe('keyboard, names and states', () => {
 
 describe('detail level (zoom)', () => {
   test('first visit: a note explains the levels, covers nothing, and goes away for good', async () => {
-    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+    // Phones keep the first screen for search and GPA (2026-12-04), so the note shows from tablet width up.
+    const phone = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+    const pp = await phone.newPage();
+    await pp.goto(h.baseUrl + '/');
+    await pp.waitForSelector('#chart-main .chart-dot');
+    assert.equal(await pp.isVisible('#detail-tip'), false, 'no note on a phone');
+    await phone.close();
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 768, height: 1024 } });
     const p = await ctx.newPage();
     await p.goto(h.baseUrl + '/');
     await p.waitForSelector('#chart-main .chart-dot');
@@ -563,7 +570,7 @@ describe('one set of filters for the whole page', () => {
     const p = await page();
     const sent = [];
     p.on('request', r => sent.push(r.url() + (r.postData() || '')));
-    for (const [id, label] of [['slm-gpa', 'Unweighted GPA'], ['slm-gpa-range', 'GPA range'], ['slm-weighted', 'Weighted GPA'], ['slm-weighted-range', 'Weighted GPA range'], ['slm-sat', 'SAT'], ['slm-sat-range', 'SAT range'], ['slm-major', 'Major']])
+    for (const [id, label] of [['slm-gpa', 'My GPA (unweighted)'], ['slm-gpa-range', 'GPA range'], ['slm-weighted', 'Weighted GPA'], ['slm-weighted-range', 'Weighted GPA range'], ['slm-sat', 'SAT'], ['slm-sat-range', 'SAT range'], ['slm-major', 'Major']])
       assert.equal(await p.$eval('#' + id, e => e.labels[0].textContent), label);
     await p.fill('#slm-gpa', '3.41');
     await p.fill('#slm-sat', '1234');
@@ -1002,4 +1009,23 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
     assert.deepEqual(p.errors, []);
     await p.context().close();
   });
+});
+
+describe('first screen (Dec 4 audit follow-up)', () => {
+  for (const viewport of [{ width: 375, height: 812 }, { width: 1440, height: 900 }]) {
+    test(`at ${viewport.width}px a fresh visit can search and enter a GPA right away`, async () => {
+      const p = await page({ detail: '1', viewport });
+      for (const id of ['college-search', 'slm-gpa', 'slm-toggle']) assert.ok(await p.isVisible('#' + id), id + ' visible in Simple');
+      const box = await p.locator('#college-search').boundingBox();
+      assert.ok(box.y + box.height < viewport.height, 'search is on the first screen');
+      await p.fill('#college-search', 'SJSU');
+      await p.waitForFunction(() => document.documentElement.dataset.detail === '2');
+      await p.waitForSelector('#chart-main .c-row:not(.c-axis) .c-name');
+      const names = await p.$$eval('#chart-main .c-row:not(.c-axis) .c-name span', n => n.map(x => x.textContent));
+      assert.ok(names.length && names.every(n => /San Jose State/.test(n)), names.join(', '));
+      assert.equal(await p.inputValue('#college-search'), 'SJSU', 'typed text kept');
+      assert.deepEqual(p.errors, []);
+      await p.context().close();
+    });
+  }
 });

@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=78dc451f" rel="stylesheet">
+<link href="/app.css?v=d98ca9f3" rel="stylesheet">
 <script src="/boot.js?v=8156a371"></script>
 </head>
 <body>
@@ -114,6 +114,20 @@
     <div class="load-status" id="load-status"></div>
 
     <div class="top">
+    <div class="start" id="start">
+      <div class="start-find">
+        <label for="college-search">Find a college</label>
+        <input class="field-box" id="college-search" placeholder="Try SJSU or UC Davis" type="search" autocomplete="off">
+      </div>
+      <div class="start-gpa">
+        <label for="slm-gpa">My GPA (unweighted)</label>
+        <input type="number" inputmode="decimal" id="slm-gpa" form="slm-form" placeholder="3.6" step="0.01" min="1" max="4" autocomplete="off" aria-describedby="slm-status">
+        <label class="sr-only" for="slm-gpa-range">GPA range</label>
+        <select id="slm-gpa-range" form="slm-form"><option value="0.2">±0.2</option><option value="0.3" selected>±0.3</option><option value="0.5">±0.5</option></select>
+      </div>
+      <button type="button" class="slm-toggle" id="slm-toggle" aria-expanded="false" aria-controls="filters">Filters<span id="slm-toggle-n"></span></button>
+      <p class="slm-status" id="slm-status" role="status" aria-live="polite"></p>
+    </div>
     <p class="lede" id="lede">Loading results…</p>
     <div class="zoom" id="zoom">
       <div class="levels" id="detail" role="group" aria-label="How much to show" aria-describedby="detail-caption">
@@ -129,7 +143,6 @@
       <div class="filters-in">
         <h2 class="sr-only" id="schools-label">School category</h2>
         <div class="filter-bar" id="college-filter-bar" role="group" aria-labelledby="schools-label"><button type="button" class="filter-pill" data-schools="All" aria-pressed="true">All<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="UCs" aria-pressed="false">UCs<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="CSUs" aria-pressed="false">CSUs<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Public" aria-pressed="false">Public<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Private" aria-pressed="false">Private<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="T20" aria-pressed="false">Top 20<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Ivies" aria-pressed="false">Ivies<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Community" aria-pressed="false">Community<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Trade" aria-pressed="false">Trade<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="LACs" aria-pressed="false">Liberal arts<span class="n" aria-hidden="true"></span></button></div>
-        <button type="button" class="slm-toggle" id="slm-toggle" aria-expanded="false" aria-controls="slm-panel">My GPA<span id="slm-toggle-n"></span></button>
       </div>
       <div class="slm-active" id="slm-active" role="group" aria-label="Active student filters"></div>
     </div>
@@ -143,8 +156,6 @@
             <h2 id="chart-heading">Every decision, by college</h2>
             <p class="scope-note"><span id="chart-col-count"></span></p>
             <div class="chart-tools-end">
-              <label class="sr-only" for="college-search">Find a college in the chart</label>
-              <input class="field-box chart-search" id="college-search" placeholder="Find a college" type="search" autocomplete="off">
               <button type="button" class="btn-quiet" id="compare-open">Compare</button>
             </div>
           </div>
@@ -206,12 +217,6 @@
         <section class="sheet slm-panel" id="slm-panel" aria-labelledby="slm-title">
           <form class="slm-form" id="slm-form" novalidate>
         <h2 class="slm-title" id="slm-title">Students like you</h2>
-        <div class="slm-field">
-          <label for="slm-gpa">Unweighted GPA</label>
-          <input type="number" inputmode="decimal" id="slm-gpa" placeholder="3.6" step="0.01" min="1" max="4" autocomplete="off" aria-describedby="slm-status">
-          <label class="sr-only" for="slm-gpa-range">GPA range</label>
-          <select id="slm-gpa-range"><option value="0.2">±0.2</option><option value="0.3" selected>±0.3</option><option value="0.5">±0.5</option></select>
-        </div>
         <div class="slm-field slm-l3">
           <label for="slm-weighted">Weighted GPA</label>
           <input type="number" inputmode="decimal" id="slm-weighted" placeholder="4.1" step="0.01" min="1" max="5" autocomplete="off" aria-describedby="slm-status">
@@ -229,7 +234,6 @@
           <select id="slm-major"><option value="">Any major</option></select>
         </div>
       </form>
-          <p class="slm-status" id="slm-status" role="status" aria-live="polite"></p>
           <div class="you-panel" id="you-panel" hidden></div>
         </section>
         <section class="sheet about" aria-labelledby="about-heading">
@@ -359,7 +363,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=076471f7"></script>
+<script src="/app.js?v=d4621b90"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">

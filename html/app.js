@@ -1644,7 +1644,8 @@ function renderSlmChips() {
   document.getElementById('slm-active').innerHTML = parts.map(p =>
     `<button type="button" class="slm-chip" data-slm-remove="${p.kind}" aria-label="Remove filter: ${escHtml(p.text)}">${escHtml(p.text)}<svg aria-hidden="true"><use href="#i-x"/></svg></button>`).join('')
     + (parts.length > 1 ? '<button type="button" class="btn-link" data-action="slm-clear">Clear all</button>' : '');
-  document.getElementById('slm-toggle-n').textContent = parts.length ? ` (${parts.length})` : '';
+  const more = parts.filter(p => p.kind !== 'gpa').length + (activeCollegeFilter !== 'All' ? 1 : 0);
+  document.getElementById('slm-toggle-n').textContent = more ? ` (${more})` : '';
   const share = document.getElementById('share-label');
   if (share && !shareView.t) share.textContent = shareLabel();
 }
@@ -2354,12 +2355,20 @@ function bindUi() {
     const b = e.target.closest('[data-schools]');
     if (b) setCollegeFilter(b.dataset.schools);
   });
+  // Filters: school categories and the rest of "Students like you". Simple
+  // has neither, so the button moves to Detailed first. Wide screens show both
+  // in place (the button hides there), so focus goes to the categories.
   $('slm-toggle').addEventListener('click', () => {
+    if (detail === 1) setDetail(2);
+    if (matchMedia('(min-width: 1081px)').matches) {
+      ($('college-filter-bar').querySelector('[aria-pressed="true"]') || $('college-filter-bar').querySelector('button')).focus();
+      return;
+    }
     const open = $('slm-panel').classList.toggle('open');
     $('slm-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
     if (!open) return;
-    $('slm-panel').scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
-    $('slm-gpa').focus({ preventScroll: true });
+    $('filters').scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    ($('college-filter-bar').querySelector('[aria-pressed="true"]') || $('college-filter-bar').querySelector('button')).focus({ preventScroll: true });
   });
   ['slm-gpa', 'slm-weighted', 'slm-sat'].forEach(id => {
     $(id).addEventListener('input', () => { if ($(id).value) onlyOneGpa(id.slice(4)); applySlmSoon(); });
@@ -2378,7 +2387,12 @@ function bindUi() {
   // Chart
   document.querySelectorAll('[data-metric]').forEach(b => b.addEventListener('click', () => switchChart(b.dataset.metric)));
   $('compare-open').addEventListener('click', openCompare);
-  $('college-search').addEventListener('input', e => filterChart(e.target.value));
+  // Searching is a first thing to do, so it works from Simple too: college
+  // rows only exist from Detailed up, so the first letter moves there.
+  $('college-search').addEventListener('input', e => {
+    if (detail === 1 && e.target.value.trim()) { searchFilter = e.target.value.toLowerCase().trim(); setDetail(2); announceChart(); }
+    else filterChart(e.target.value);
+  });
   $('legend').addEventListener('click', e => {
     const b = e.target.closest('[data-decision]');
     if (b) toggleFilter(b.dataset.decision);
