@@ -97,6 +97,9 @@ test('submit payload, endpoints and storage keys are unchanged', async () => {
   // Back on Edit: the stored record is loaded into the form, then deleted.
   await p.waitForSelector('#page-results.active');
   assert.equal(await p.textContent('#nav-submit'), 'Edit Submission');
+  // Since 2026-12-05 the results page says what was saved and how to finish.
+  assert.ok(await p.isVisible('#saved-note'));
+  assert.equal(await p.textContent('#saved-note-text'), 'Saved: 2 of 3 colleges. Add the rest when decisions arrive.');
   await p.click('#nav-submit');
   await p.waitForFunction(() => document.getElementById('submit-btn').textContent === 'Update Submission');
   assert.equal(await p.inputValue('#cn-1'), 'Gavilan');
@@ -168,6 +171,50 @@ test('a college row starts with no decision and cannot be sent without one', asy
   await p.click('#submit-btn');
   assert.deepEqual(await errors(), ["You've entered 2 colleges, more than the 1 you applied to.", 'uc davis is already on your list. Remove one of them.']);
   assert.equal(posts, 0);
+  await ctx.close();
+});
+
+test('the same college under another name is caught on the second card', async () => {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cn-0');
+  await p.fill('#f-gpa', '3.6');
+  await p.fill('#f-gpa-w', '4.1');
+  await p.fill('#cn-0', 'SJSU');
+  await p.selectOption('#cd-0', 'Accepted');
+  await p.click('.add-college-btn');
+  await p.fill('#cn-1', 'San Jose State');
+  await p.selectOption('#cd-1', 'Rejected');
+  await p.check('#f-consent');
+  await p.click('#submit-btn');
+  const msg = 'San Jose State is the same college as SJSU, already on your list. Remove one of them.';
+  assert.deepEqual(await p.$$eval('#form-errors li', l => l.map(x => x.textContent)), [msg]);
+  assert.equal(await p.textContent('#cn-1-err'), msg);
+  await ctx.close();
+});
+
+test('an unsaved draft survives leaving the form and coming back', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(sid => { localStorage.setItem('cr_sid', sid); localStorage.setItem('cr_submitted', '1'); }, SID);
+  const p = await ctx.newPage();
+  let gets = 0;
+  await p.route(`**/api/submissions/${SID}`, r => { gets++; r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, gpa: 3.2, grad_year: 2026, college_name: 'Gavilan', decision: 'Accepted' }]) }); });
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForFunction(() => document.getElementById('cn-0').value === 'Gavilan');
+  assert.equal(gets, 1);
+  assert.equal(await p.isVisible('#draft-note'), false);
+  await p.fill('#f-gpa', '3.9');
+  await p.click('.add-college-btn');
+  await p.fill('#cn-1', 'UC Davis');
+  await p.click('#nav-results');
+  await p.waitForSelector('#page-results.active');
+  await p.click('#nav-submit');
+  await p.waitForSelector('#page-submit.active');
+  assert.equal(gets, 1, 'the saved copy is not reloaded over the draft');
+  assert.equal(await p.inputValue('#f-gpa'), '3.9');
+  assert.equal(await p.inputValue('#cn-1'), 'UC Davis');
+  assert.ok(await p.isVisible('#draft-note'));
   await ctx.close();
 });
 

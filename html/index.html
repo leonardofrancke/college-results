@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=d538d73b" rel="stylesheet">
+<link href="/app.css?v=15a91e9b" rel="stylesheet">
 <script src="/boot.js?v=8156a371"></script>
 </head>
 <body>
@@ -112,6 +112,11 @@
   <div class="page active" id="page-results" data-view="colleges">
     <h1 class="sr-only" id="results-title" tabindex="-1">Live Oak college results, Class of 2026</h1>
     <div class="load-status" id="load-status"></div>
+    <div class="saved-note" id="saved-note" hidden>
+      <p id="saved-note-text" role="status"></p>
+      <button type="button" class="btn-quiet" data-action="go-submit">Add or update decisions</button>
+      <button type="button" class="saved-note-x" data-action="saved-dismiss" aria-label="Dismiss">×</button>
+    </div>
 
     <div class="top">
     <div class="start" id="start">
@@ -153,7 +158,7 @@
 
         <section class="sheet" id="chart-section" data-in="colleges" aria-labelledby="chart-heading">
           <div class="section-head section-head-row">
-            <h2 id="chart-heading">Every decision, by college</h2>
+            <h2 id="chart-heading">Decisions by college</h2>
             <p class="scope-note"><span id="chart-col-count"></span></p>
             <div class="chart-tools-end">
               <button type="button" class="btn-quiet" id="compare-open">Compare</button>
@@ -186,7 +191,7 @@
 
         <section class="sheet" id="stats-section" data-in="numbers" aria-labelledby="stats-heading" hidden>
           <div class="section-head">
-            <h2 id="stats-heading" tabindex="-1">Statistics</h2>
+            <div class="section-head-row"><h2 id="stats-heading" tabindex="-1">Statistics</h2><a class="head-link" href="/methodology.html">How these numbers work</a></div>
             <p class="scope-note" id="stats-scope-note"></p>
           </div>
           <div id="facts"><div id="facts-list"></div><p class="scope-note">These are only the students who chose to share. They aren't anyone's odds of getting in. <button type="button" class="btn-link" data-detail-set="2">Show every figure</button></p></div>
@@ -239,6 +244,7 @@
         <section class="sheet about" aria-labelledby="about-heading">
           <h2 id="about-heading">At a glance</h2>
           <p class="page-meta" id="page-meta">Class of 2026</p>
+          <p class="glance-scope" id="glance-scope" hidden></p>
           <p class="summary" id="summary">Loading results…</p>
           <div class="field" aria-hidden="true"><div class="field-marks" id="field-marks"></div><div class="field-key" id="field-key"></div></div>
           <button type="button" class="btn-quiet cta" data-action="cta-share">Add your results</button>
@@ -256,6 +262,7 @@
       <div class="anon-note" id="anon-badge">🔒 No name, email, or login — never stored</div>
       <div class="success-msg" id="success-msg" role="status" aria-live="polite">Saved!</div>
       <div class="form-errors" id="form-errors" role="alert" tabindex="-1" hidden></div>
+      <p class="draft-note" id="draft-note" hidden>Your unsaved changes are still here. Submit to save them.</p>
 
       <div class="form-row" style="margin-bottom:15px;">
         <div class="form-group" style="margin:0;">
@@ -370,7 +377,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=e1a52e5a"></script>
+<script src="/app.js?v=ef08aeff"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">

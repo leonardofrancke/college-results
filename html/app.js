@@ -464,7 +464,7 @@ function showPage(name, opts) {
     syncView();
     if (!fromPopstate) writeUrlState(true);
     if (name === 'results') loadData();
-    if (name === 'submit') loadExistingSubmission();
+    if (name === 'submit') openSubmitPage();
     if (opts && opts.focus) focusPageStart(name);
     return;
   }
@@ -489,7 +489,7 @@ function showPage(name, opts) {
       syncView();
       if (!fromPopstate) writeUrlState(true);
       if (name === 'results') loadData();
-      if (name === 'submit') loadExistingSubmission();
+      if (name === 'submit') openSubmitPage();
       if (opts && opts.focus) focusPageStart(name);
     }, 220);
   }, 160);
@@ -677,7 +677,7 @@ function renderSummary(rows) {
   // The lede is only shown in Simple, so Detailed and Everything repeat the
   // cohort and the small-sample warning right above the chart.
   const scopeLine = document.getElementById('chart-scope');
-  scopeLine.textContent = n ? `Class of 2026, shared voluntarily by Live Oak students: ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}${all ? '' : ' who applied to ' + noun}.` : '';
+  scopeLine.textContent = n ? `Class of 2026 · ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}${all ? '' : ' who applied to ' + noun} · shared voluntarily` : '';
   if (n && n < MIN_RATE_N) scopeLine.prepend(Object.assign(document.createElement('b'), { textContent: 'Too few reports to draw a conclusion.' }), ' ');
   document.getElementById('lede').textContent = !n ? el.textContent
     : `${n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : ''}Class of 2026, shared voluntarily: ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}, ${answers} answer${answers !== 1 ? 's' : ''} from colleges. Each dot is one answer, placed by that student's ${METRICS[activeChartType].label}.`;
@@ -952,6 +952,9 @@ function buildChart(opts) {
   const simple = detail === 1;
   if (savedOnly) cols = cols.filter(g => saved.has(g.key));
   if (searchFilter) cols = cols.filter(g => nameMatches(g.name, searchFilter) || g.pts.some(p => nameMatches(p.r.college_name, searchFilter)));
+  // The legend and the count above the chart describe exactly the marks the
+  // chart can show: after search and saved, before highlighting or folding.
+  const shown = cols.flatMap(g => g.pts.filter(p => p.match).map(p => p.r));
   // Highlighting a decision narrows the list to colleges that have one.
   const used = DECISION_ORDER.filter(d => cols.some(g => g.pts.some(p => p.match && p.r.decision === d)));
   if (activeFilter && used.includes(activeFilter)) cols = cols.filter(g => g.pts.some(p => p.match && p.r.decision === activeFilter));
@@ -969,11 +972,16 @@ function buildChart(opts) {
     types.sort((a, b) => b.n - a.n);
     cols = types.flatMap(t => t.open ? [t, ...t.kids.map(k => ({ ...k, kid: true }))] : [t]);
   }
-  document.getElementById('chart-heading').textContent = simple ? 'What colleges said' : 'Every decision, by college';
+  document.getElementById('chart-heading').textContent = simple ? 'What colleges said' : 'Decisions by college';
   const lede = document.getElementById('lede');
   if (/placed by that student's /.test(lede.textContent)) lede.textContent = lede.textContent.replace(/placed by that student's .*$/, `placed by that student's ${m.label}.`);
 
-  document.getElementById('chart-col-count').textContent = simple ? '' : total ? `${total} college${total !== 1 ? 's' : ''}` : '';
+  document.getElementById('chart-col-count').textContent = simple || !total ? ''
+    : `${total} college${total !== 1 ? 's' : ''} · ${shown.length} decision${shown.length !== 1 ? 's' : ''}`;
+  // At a glance keeps the whole view's totals; say so while a search narrows the chart.
+  const glanceScope = document.getElementById('glance-scope');
+  glanceScope.hidden = !searchFilter;
+  glanceScope.textContent = searchFilter ? `These totals cover the whole view. The chart shows only colleges matching “${(document.getElementById('college-search').value || '').trim() || searchFilter}”.` : '';
   document.getElementById('chart-axis-title').hidden = !cols.length;
   document.getElementById('chart-instructions').textContent = simple
     ? 'Each kind of school is a button that opens or closes its colleges. Use Up and Down arrow keys to move between rows, Enter on a college to open its details, and Right arrow to step through its decisions. Escape hides a decision\'s details.'
@@ -996,7 +1004,7 @@ function buildChart(opts) {
   moreBtn.setAttribute('aria-expanded', more ? 'false' : 'true');
   document.getElementById('chart-foot').hidden = !cols.length;
 
-  renderLegend(legendEl, used, rows.filter(r => _dragging || slmMatches(r)));
+  renderLegend(legendEl, used, shown);
   if (!cols.length) {
     el.textContent = '';
     renderChartEmpty(el, rows);
@@ -1177,7 +1185,15 @@ function renderChartEmpty(el, rows) {
     p.textContent = 'None of your saved colleges are in this view.';
     add('Show every college', 'saved-off');
   } else if (searchFilter) {
-    p.textContent = `No colleges match “${rawSearch || searchFilter}”${cat !== 'All' ? ' in ' + cat : ''}.`;
+    p.textContent = `No colleges match “${rawSearch || searchFilter}”${cat !== 'All' ? ' in ' + categoryLabel(cat) : ''}.`;
+    // The school may be on the site under another category: offer it directly.
+    if (cat !== 'All') {
+      const elsewhere = [...new Set(allData.filter(r => r.grad_year == 2026 && !isNoCollege(r) && nameMatches(r.college_name, searchFilter)).map(r => canonKey(r.college_name)))];
+      if (elsewhere.length) {
+        const first = allData.find(r => r.grad_year == 2026 && canonKey(r.college_name) === elsewhere[0]);
+        add(elsewhere.length === 1 ? `Show ${displayNamer(allData)(first.college_name)} in All colleges` : `Show ${elsewhere.length} matches in All colleges`, 'schools-all');
+      }
+    }
     add('Clear search', 'clear-search');
   } else if (activeFilter && !slmFilter) {
     p.textContent = `No ${activeFilter.toLowerCase()} decisions in this view.`;
@@ -1362,8 +1378,14 @@ function openCollegeDetail(name, opts) {
     <div class="bar-row"><div class="bar-label">${capital(DECISION_NOUN[d][1])}</div><div class="bar-track" aria-hidden="true"><div class="bar-fill b-${d}" style="width:${n / total * 100}%"></div></div><div class="bar-val">${n}</div></div>`).join('');
   const facts = [['gpa', 'Unweighted GPA', 2], ['gpa_weighted', 'Weighted GPA', 2], ['sat', 'SAT', 0]].map(([k, label, dg]) => {
     const a = rangeText(acc, k, dg);
-    return a ? `<tr><th scope="row">${label}</th><td>${a.range}</td><td>${a.avg}</td></tr>` : '';
+    return a ? `<tr><th scope="row">${label}</th><td>${a.range}</td><td>${a.avg}</td><td class="n">${a.n} of ${acc.length}</td></tr>` : '';
   }).join('');
+  // Each report on its own line: the chart's dots are too small to be the only way in.
+  const fmt = (v, d) => { const x = parseFloat(v); return isNaN(x) ? '<span class="none">–</span>' : x.toFixed(d); };
+  const roundName = { EA: 'Early action', ED: 'Early decision', RD: 'Regular', Rolling: 'Rolling' };
+  const listed = [...rows].sort((a, b) => DECISION_ORDER.indexOf(a.decision) - DECISION_ORDER.indexOf(b.decision) || (parseFloat(b.gpa) || 0) - (parseFloat(a.gpa) || 0));
+  const hasW = rows.some(r => !isNaN(parseFloat(r.gpa_weighted))), hasSat = rows.some(r => !isNaN(parseFloat(r.sat)));
+  const decisionList = `<div class="modal-section"><h3>Each report</h3><div class="cmp-scroll"><table class="decision-list"><thead><tr><th scope="col">Decision</th><th scope="col">Round</th><th scope="col" class="num">GPA</th>${hasW ? '<th scope="col" class="num">Weighted</th>' : ''}${hasSat ? '<th scope="col" class="num">SAT</th>' : ''}</tr></thead><tbody>${listed.map(r => `<tr><td><span class="dl-dec">${PILL_CLASS[r.decision] ? decisionIcon(r.decision).outerHTML : ''}${r.decision ? escHtml(r.decision) : '<span class="none">No decision</span>'}</span></td><td>${escHtml(roundName[r.decision_type] || r.decision_type || '') || '<span class="none">–</span>'}</td><td class="num">${fmt(r.gpa, 2)}</td>${hasW ? `<td class="num">${fmt(r.gpa_weighted, 2)}</td>` : ''}${hasSat ? `<td class="num">${fmt(r.sat, 0)}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`;
   document.getElementById('college-modal-content').innerHTML = `
     <h2 id="college-modal-title" tabindex="-1">${escHtml(shownName)}</h2>
     <p class="modal-lead"><b>${total} report${total !== 1 ? 's' : ''}</b>${[...DECISION_ORDER.map(d => [d, rows.filter(r => r.decision === d).length]).filter(x => x[1]).map(([d, n]) => ` · ${n} ${d.toLowerCase()}`), t.missing ? ` · ${t.missing} with no decision` : ''].join('')}</p>
@@ -1372,7 +1394,8 @@ function openCollegeDetail(name, opts) {
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} Live Oak report${total !== 1 ? 's' : ''}. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
     <div class="modal-section"><h3>Decisions</h3>${bars}</div>
-    ${facts ? `<div class="modal-section"><h3>Admitted students</h3><table class="mini-table"><thead><tr><td></td><th scope="col">Range</th><th scope="col">Average</th></tr></thead><tbody>${facts}</tbody></table></div>` : ''}
+    ${facts ? `<div class="modal-section"><h3>Admitted students</h3><table class="mini-table"><thead><tr><td></td><th scope="col">Range</th><th scope="col">Average</th><th scope="col">Reported by</th></tr></thead><tbody>${facts}</tbody></table></div>` : ''}
+    ${decisionList}
     <p class="scope-note">Reports Live Oak students chose to share. <a href="/methodology.html">How these numbers work</a></p>`;
   _openCollegeName = shownName;
   if (!_suppressUrlWrite) writeUrlState(true);
@@ -1433,16 +1456,19 @@ function renderCompare() {
   const cols = unique.map(name => ({ name, rows: all.filter(r => canonKey(r.college_name) === canonKey(name)) }));
   cols.forEach(c => { c.acc = c.rows.filter(r => r.decision === 'Accepted'); });
   const count = (c, f) => c.rows.filter(f).length;
-  const range = (c, k, d) => { const a = rangeText(c.acc, k, d); return a ? a.range : null; };
+  // Every figure carries the number of reports behind it.
+  const nOf = n => ` <span class="n">n=${n}</span>`;
+  const range = (c, k, d) => { const a = rangeText(c.acc, k, d); return a ? a.range + nOf(a.n) : null; };
   const round = (c, types) => { const t = tally(c.rows.filter(x => types.includes(x.decision_type))); return t.n ? admitted(t.yes, t.n) : null; };
   const lines = [
     ['Admitted (of decided)', c => { const t = tally(c.rows); return t.n ? admitted(t.yes, t.n) : null; }],
     ['Waitlists', c => count(c, r => r.decision === 'Waitlisted') || null],
     ['Rejections', c => count(c, r => r.decision === 'Rejected') || null],
     ['Pending', c => count(c, r => r.decision === 'Pending') || null],
+    ['Reports', c => c.rows.length],
     ['GPA of those admitted', c => range(c, 'gpa', 2)],
-    ['Weighted GPA', c => range(c, 'gpa_weighted', 2)],
-    ['SAT', c => range(c, 'sat', 0)],
+    ['Weighted GPA of those admitted', c => range(c, 'gpa_weighted', 2)],
+    ['SAT of those admitted', c => range(c, 'sat', 0)],
     ['Early (EA or ED)', c => round(c, ['EA', 'ED'])],
     ['Going there', c => count(c, r => r.enrolling === 'yes') || null],
     ['Got a scholarship', c => count(c, r => r.scholarship === 'yes') || null],
@@ -1906,9 +1932,9 @@ function renderFacts(allRows) {
     const by = DEST_ORDER.map(d => [d, uniq(going.filter(r => destOf(r) === d))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
     const t = by.reduce((s, x) => s + x[1], 0), [top, n] = by[0];
     const noun = { 'Community college': 'community college', CSU: 'a CSU', UC: 'a UC', 'Private 4-year': 'a private college', 'Public (out of state)': 'a public college in another state', 'Trade school': 'a trade school' };
-    out.push(fact(`${areOf(n, t)} going to ${noun[top]}.`, `<div class="unit-rows">${by.map(([d, k]) => `<div class="unit-row"><span>${TYPE_NAMES[d]}</span>${dots(k, 0)}<b>${k}</b></div>`).join('')}</div>`));
+    out.push(fact(`${areOf(n, t)} going to ${noun[top]}.`, `<div class="unit-rows">${by.map(([d, k]) => `<div class="unit-row"><span>${TYPE_NAMES[d]}</span>${dots(k, 0)}<b>${k}</b></div>`).join('')}</div><p>${n} of ${t} student${t !== 1 ? 's' : ''} who said where they're enrolling chose ${noun[top]}.</p>`));
     const placed = going.filter(r => destOf(r) !== 'Trade school'), home = uniq(placed.filter(isInState)), all = uniq(placed);
-    if (all) out.push(fact(`${areOf(home, all)} staying in California.`, dots(home, all - home) + `<p>${home} of ${all} student${all !== 1 ? 's' : ''}</p>`));
+    if (all) out.push(fact(`${areOf(home, all)} staying in California.`, dots(home, all - home) + `<p>${home} of ${all} student${all !== 1 ? 's' : ''} who said where they're enrolling.</p>`));
   }
   const four = data.filter(r => isFourYear(r) && (r.decision === 'Accepted' || r.decision === 'Rejected')), yes = four.filter(r => r.decision === 'Accepted').length;
   if (four.length) out.push(fact(`Four-year colleges said yes ${yes} of ${four.length} time${four.length !== 1 ? 's' : ''}.`, `<div class="unit" aria-hidden="true">${[...four].sort((a, b) => DECISION_ORDER.indexOf(a.decision) - DECISION_ORDER.indexOf(b.decision)).map(r => decisionIcon(r.decision).outerHTML).join('')}</div><p>Community colleges are left out, since they accept everyone. So are waitlists and pending decisions.</p>`));
@@ -1920,7 +1946,8 @@ function renderFacts(allRows) {
     if (m) { const g = majors.get(m) || { n: 0, label: r.major.trim() }; g.n++; majors.set(m, g); }
   });
   const top = [...majors.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)).slice(0, 4);
-  if (top.length) out.push(fact(`${top.length > 1 && top[0].n === top[1].n ? 'Popular majors' : `The most common major is ${escHtml(top[0].label)}`}.`, `<div class="unit-rows">${top.map(m => `<div class="unit-row"><span>${escHtml(m.label)}</span>${dots(m.n, 0)}<b>${m.n}</b></div>`).join('')}</div>`));
+  const withMajor = [...majors.values()].reduce((s, m) => s + m.n, 0);
+  if (top.length) out.push(fact(`${top.length > 1 && top[0].n === top[1].n ? 'Popular majors' : `The most common major is ${escHtml(top[0].label)}`}.`, `<div class="unit-rows">${top.map(m => `<div class="unit-row"><span>${escHtml(m.label)}</span>${dots(m.n, 0)}<b>${m.n}</b></div>`).join('')}</div><p>Out of ${withMajor} student${withMajor !== 1 ? 's' : ''} who listed a major.</p>`));
   document.getElementById('facts-list').innerHTML = out.join('');
 }
 
@@ -2201,7 +2228,24 @@ function showFormErrors(errs) {
   box.hidden = false;
   box.focus();
 }
+// A draft survives moving between pages during the visit (looking a college
+// up mid-list used to wipe the form). Only a successful save, a delete or a
+// reload starts it over; closing the tab with unsaved changes asks first.
+let _formDirty = false;
+function openSubmitPage() {
+  document.getElementById('draft-note').hidden = !_formDirty;
+  if (!_formDirty) loadExistingSubmission();
+}
+function showSavedNote(rows, total) {
+  const n = rows.length, pending = rows.filter(r => r.decision === 'Pending').length;
+  document.getElementById('saved-note-text').textContent =
+    `Saved: ${total ? `${n} of ${total}` : n} college${(total || n) !== 1 ? 's' : ''}${pending ? `, ${pending} still pending` : ''}.` +
+    (total && n < total ? ' Add the rest when decisions arrive.' : pending ? ' Update them when decisions arrive.' : '');
+  document.getElementById('saved-note').hidden = false;
+}
 function bindFormUi() {
+  ['input', 'change'].forEach(t => document.getElementById('page-submit').addEventListener(t, () => { _formDirty = true; }));
+  window.addEventListener('beforeunload', e => { if (_formDirty) { e.preventDefault(); e.returnValue = ''; } });
   const inputs = document.getElementById('college-inputs');
   inputs.addEventListener('input', e => { if (e.target.id.startsWith('cn-')) updateAppsProgress(); });
   inputs.addEventListener('change', e => { const row = e.target.closest('.college-row'); if (row) syncCollegeRow(row, e.target); });
@@ -2265,6 +2309,8 @@ async function loadExistingSubmission() {
     }
   } catch(e) { addCollege(); }
   updateAppsProgress();
+  _formDirty = false;
+  document.getElementById('draft-note').hidden = true;
 }
 
 // ── Submit ─────────────────────────────────────────────────────────────────
@@ -2288,12 +2334,16 @@ async function submitForm() {
   else if (apps && named.length > apps) err('f-apps', `You've entered ${named.length} colleges, more than the ${apps} you applied to.`);
   if (!named.length && cards.length) err(`cn-${cards[0]}`, 'Add at least one college.');
   named.forEach(i => { if (!document.getElementById(`cd-${i}`).value) err(`cd-${i}`, `Choose a decision for ${document.getElementById(`cn-${i}`).value.trim()}.`); });
-  // The server keeps one row per college name, so a repeat would overwrite the first.
-  const seenNames = new Set();
+  // Same college twice, by the key the chart groups by, so "SJSU" and "San
+  // Jose State" count as one (and an exact repeat would overwrite on save).
+  const seenNames = new Map();
   named.forEach(i => {
-    const n = document.getElementById(`cn-${i}`).value.trim(), k = n.toLowerCase();
-    if (seenNames.has(k)) err(`cn-${i}`, `${n} is already on your list. Remove one of them.`);
-    seenNames.add(k);
+    const n = document.getElementById(`cn-${i}`).value.trim(), k = canonKey(n) || n.toLowerCase();
+    const first = seenNames.get(k);
+    if (first !== undefined) err(`cn-${i}`, first.toLowerCase() === n.toLowerCase()
+      ? `${n} is already on your list. Remove one of them.`
+      : `${n} is the same college as ${first}, already on your list. Remove one of them.`);
+    else seenNames.set(k, n);
   });
   if (!document.getElementById('f-consent').checked) err('f-consent', 'Check the box to confirm your results will be shown publicly without your name.');
   if (!cards.length) errs.push({ id: null, msg: 'Add at least one college.' });
@@ -2330,6 +2380,9 @@ async function submitForm() {
     if (!result.success) { showFormErrors([{ id: null, msg: 'Something went wrong saving your results. Try again.' }]); return; }
   } catch(e) { showFormErrors([{ id: null, msg: 'Something went wrong saving your results. Check your connection and try again.' }]); return; }
   localStorage.setItem('cr_submitted','1');
+  _formDirty = false;
+  document.getElementById('draft-note').hidden = true;
+  showSavedNote(rows, apps);
   updateNav();
   showCelebration(() => showPage('results'));
 }
@@ -2338,6 +2391,7 @@ async function deleteSubmission() {
   try {
     await fetch(`/api/submissions/${SESSION_ID}`, {method:'DELETE'});
     localStorage.removeItem('cr_submitted');
+    document.getElementById('saved-note').hidden = true;
     updateNav();
     loadExistingSubmission();
   } catch(e) { alert('Error deleting submission.'); }
@@ -2445,7 +2499,8 @@ const UI_ACTIONS = {
   'saved-off': () => { savedOnly = false; buildChart({ motion: true }); document.getElementById('chart-sort').focus(); },
   'stu-clear': () => { updateStudents({ college: '', flags: [], q: '' }); document.getElementById('stu-find').focus(); },
   'slm-clear': () => { clearSlm(); document.getElementById('slm-gpa').focus(); },
-  'go-submit': () => showPage('submit', { focus: true }),
+  'go-submit': () => { document.getElementById('saved-note').hidden = true; showPage('submit', { focus: true }); },
+  'saved-dismiss': () => { document.getElementById('saved-note').hidden = true; document.getElementById('results-title').focus(); },
 };
 
 // Shares the address of the current view. It never contains a student's own

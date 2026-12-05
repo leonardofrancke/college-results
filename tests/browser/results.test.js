@@ -1000,8 +1000,8 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
     const p = await page({ detail: '2', path: '/?schools=T20' });
     const line = p.locator('#chart-scope');
     assert.ok(await line.isVisible(), 'scope line visible in Detailed');
-    assert.match(await line.textContent(), /Class of 2026, shared voluntarily/);
-    const n = +(await line.textContent()).match(/: (\d+) student/)[1];
+    assert.match(await line.textContent(), /Class of 2026 · \d+ students? .*shared voluntarily/);
+    const n = +(await line.textContent()).match(/· (\d+) student/)[1];
     assert.equal(/Too few reports to draw a conclusion/.test(await line.textContent()), n < 5);
     await p.click('[data-detail-set="1"]');
     assert.equal(await line.isVisible(), false, 'hidden in Simple, where the lede says it');
@@ -1078,6 +1078,65 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
     await p.click('[data-detail-set="1"]');
     assert.equal(await p.isVisible('#compare-open'), false);
     assert.equal(await p.isVisible('.chart-table-wrap summary'), false);
+    await p.context().close();
+  });
+});
+
+describe('chart scope and sample sizes (Dec 5 review)', () => {
+  test('a search makes the legend and count describe only the colleges shown', async () => {
+    const p = await page({ detail: '2', path: '/?q=sjsu' });
+    const dots = await p.$$eval('#chart-main .chart-dot', d => d.length);
+    const legend = await p.$$eval('#legend .legend-item b', b => b.reduce((s, x) => s + +x.textContent, 0));
+    assert.equal(legend, dots, 'legend totals equal the marks drawn');
+    assert.equal(await p.textContent('#chart-col-count'), `1 college · ${dots} decisions`);
+    assert.ok(await p.isVisible('#glance-scope'));
+    assert.match(await p.textContent('#glance-scope'), /cover the whole view.*“sjsu”/);
+    await p.fill('#college-search', '');
+    await p.waitForFunction(() => document.getElementById('glance-scope').hidden);
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+
+  test('a school outside the chosen category is one tap away, search kept', async () => {
+    const p = await page({ detail: '2', path: '/?q=sjsu&schools=UCs' });
+    await p.click('.chart-empty button:has-text("Show San Jose State in All colleges")');
+    await p.waitForSelector('#chart-main .c-row:not(.c-axis)');
+    assert.deepEqual(await p.$$eval('#chart-main .c-row:not(.c-axis) .c-name', n => n.map(x => x.textContent.trim())), ['San Jose State']);
+    assert.equal(await p.inputValue('#college-search'), 'sjsu');
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+
+  test('college details list each report and say how many reported each score', async () => {
+    const p = await page({ detail: '2', path: '/?q=sjsu' });
+    await p.click('#chart-main .c-row:not(.c-axis) .c-name');
+    await p.waitForSelector('#college-modal.open');
+    const lead = await p.textContent('.modal-lead');
+    const total = +lead.match(/^(\d+) report/)[1];
+    assert.equal(await p.$$eval('.decision-list tbody tr', r => r.length), total, 'one line per report');
+    const accepted = +(lead.match(/(\d+) accepted/) || [0, 0])[1];
+    for (const n of await p.$$eval('.mini-table td.n', t => t.map(x => x.textContent))) assert.match(n, new RegExp(`^\\d+ of ${accepted}$`));
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+
+  test('Compare puts the number of reports beside each range', async () => {
+    const p = await page({ detail: '2' });
+    await p.click('#compare-open');
+    await p.waitForSelector('.cmp-table');
+    const rows = await p.$$eval('.cmp-table tbody th', t => t.map(x => x.textContent));
+    assert.ok(rows.includes('Reports'));
+    assert.match(await p.textContent('.cmp-table'), /n=\d+/);
+    await p.context().close();
+  });
+
+  test('on a 390×844 phone the first college row is fully above the bottom bar', async () => {
+    const p = await page({ detail: '2', viewport: { width: 390, height: 844 } });
+    const { row, bar } = await p.evaluate(() => ({
+      row: document.querySelector('#chart-main .c-row:not(.c-axis)').getBoundingClientRect().bottom,
+      bar: document.querySelector('.views').getBoundingClientRect().top,
+    }));
+    assert.ok(row <= bar, `first row ends at ${row}, bar starts at ${bar}`);
     await p.context().close();
   });
 });

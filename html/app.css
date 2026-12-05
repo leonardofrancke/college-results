@@ -148,6 +148,14 @@ nav { position: sticky; top: 0; z-index: 70; min-height: 64px; background: var(-
 .chart-scope:empty { display: none; }
 .chart-scope b { color: var(--text); }
 .section-head-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem .9rem; }
+.head-link { font-size: .85rem; color: var(--accent); }
+.mini-table .n, .cmp-table .n { color: var(--text-3); font-size: .8em; white-space: nowrap; }
+.decision-list { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.decision-list th, .decision-list td { text-align: left; padding: .3rem .5rem .3rem 0; border-bottom: 1px solid var(--line); }
+.decision-list thead th { font-weight: 600; color: var(--text-3); font-size: .78rem; }
+.decision-list td.num, .decision-list th.num { text-align: right; }
+.decision-list .dl-dec { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.decision-list .none { color: var(--text-3); }
 /* Only errors take up space; "Loading…" is announced, not shown, so the page doesn't jump. */
 .load-status:not(:has(.load-error)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
 .load-status { padding-top: 1rem; }
@@ -262,6 +270,7 @@ html[data-detail="1"] .c-star:not(.c-caret) { visibility: hidden; }
 .you-panel button span { color: var(--text-muted); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .you-panel button:hover { background: var(--accent-soft); } }
 .page-meta { font-size: .85rem; color: var(--text-3); margin-top: .1rem; }
+.glance-scope { font-size: .8rem; color: var(--text-2); margin-top: .35rem; padding: .35rem .55rem; border-left: 2px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
 .summary { margin-top: .5rem; font-size: .95rem; color: var(--text-2); min-height: 6em; text-wrap: pretty; }
 .summary b { color: var(--text); }
 .field-marks { display: flex; flex-wrap: wrap; gap: 3px; min-height: 4.5rem; align-content: flex-start; margin-top: .8rem; }
@@ -505,6 +514,11 @@ small { font-size: .9em; color: var(--text-3); font-weight: 400; }
 .anon-note { font-size: .875rem; color: var(--green-text); margin-bottom: 1.6rem; display: flex; align-items: center; gap: .4rem; }
 .success-msg { background: var(--sunk); color: var(--green-text); border: 1px solid var(--green-text); border-radius: 6px; padding: .6rem .9rem; margin-bottom: 1rem; display: none; }
 .form-group { margin-bottom: 1.1rem; }
+.draft-note { background: var(--accent-soft); border-radius: 8px; padding: .7rem .9rem; margin-bottom: 1.2rem; font-weight: 600; font-size: .92rem; }
+.saved-note { max-width: 86rem; margin: 1rem auto 0; padding: .8rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; background: var(--accent-soft); border-radius: 12px; }
+.saved-note[hidden] { display: none; }
+.saved-note p { flex: 1 1 16rem; margin: 0; font-weight: 600; }
+.saved-note-x { min-width: 2.4rem; min-height: 2.4rem; border-radius: 8px; font-size: 1.2rem; color: var(--text-2); }
 .form-hint { font-size: .8rem; color: var(--text-muted); margin: -.1rem 0 .7rem; }
 .form-errors { border: 2px solid var(--red-text); border-radius: 8px; padding: .9rem 1rem; margin-bottom: 1.4rem; background: var(--surface); }
 .form-errors h2 { font-size: 1.05rem; color: var(--red-text); margin-bottom: .4rem; }
@@ -637,6 +651,7 @@ footer strong, footer a { color: var(--text); }
   .c-axis { top: var(--bar-h); }
   .top { display: contents; }
   .start, .zoom, .lede { margin: 0 2rem; }
+  .saved-note { margin: 1rem 2rem 0; }
   .zoom { padding-top: .8rem; }
   html:not([data-detail="1"]) .filters { position: sticky; top: 0; z-index: 60; background: var(--bg); padding: 0 2rem; }
 }
@@ -644,6 +659,7 @@ footer strong, footer a { color: var(--text); }
   #chat-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   html:not([data-detail="1"]) .filters { padding: 0 .8rem; }
   .start, .zoom, .lede, [data-detail="1"] .slm-active { margin: 0 1rem; }
+  .saved-note { margin: .8rem 1rem 0; }
   .start { padding-top: .8rem; }
   .start-find { flex-basis: 100%; }
   .start-gpa input, .start-gpa select, .start .slm-toggle { min-height: 44px; }
@@ -680,10 +696,28 @@ footer strong, footer a { color: var(--text); }
   .seg { flex: 1 1 100%; }
   .seg button { flex: 1; text-align: center; min-height: 40px; padding: 0 .3rem; }
   .chart-tools .pick, .stu-tools .pick { flex: 1 1 100%; }
+  /* Results on a phone: heading and Compare share a line, metric and sort
+     share a line, the legend is one scrolling row, so the first college is
+     on screen without scrolling. */
+  html:not([data-detail="1"]) .level-caption { display: none; }
+  #chart-section > .section-head { gap: .15rem .6rem; margin-bottom: .5rem; }
+  #chart-section > .section-head h2 { flex: 1 1 0; min-width: 0; font-size: 1.12rem; }
+  #chart-section > .section-head .chart-tools-end { flex: none; margin-left: auto; order: 1; }
+  #chart-section > .section-head .scope-note { order: 2; flex: 1 1 100%; }
+  #compare-open { min-height: 38px; padding: 0 .7rem; font-size: .85rem; }
+  .chart-scope { font-size: .8rem; margin: 0 0 .5rem; }
+  .chart-tools { gap: .4rem .5rem; padding-bottom: .2rem; }
+  .chart-tools .seg { flex: 1 1 0; min-width: 0; }
+  .chart-tools .seg button { min-height: 40px; font-size: .82rem; }
+  .chart-tools .pick { flex: 0 1 9.5rem; }
+  .chart-tools .pick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chart-tools .pick select { min-height: 40px; padding-left: .55rem; text-overflow: ellipsis; }
+  #legend { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 0 1rem; min-height: 0; -webkit-mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); }
+  #legend::-webkit-scrollbar { display: none; }
+  .legend-item { flex: none; white-space: nowrap; font-size: .82rem; gap: .3rem; padding: 0 .4rem; }
   .pick select { flex: 1; max-width: none !important; }
   .stu-tools .pick { flex: 1 1 0; }
   .stu-tools .pick:nth-of-type(2) { flex: 1 1 100%; }
-  .chart-tools .pick { flex: 1 1 0; }
   #stu-find { flex: 1 1 100%; }
   .stu-flags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding-left: 1rem; padding-right: 1rem; }
   .stu-flags > * { flex: none; }
