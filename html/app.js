@@ -116,11 +116,15 @@ const COLLEGE_ALIASES = {
   sjsu: 'san jose state', sdsu: 'san diego state', sfsu: 'san francisco state',
   ucsd: 'uc san diego', ucsb: 'uc santa barbara', ucsc: 'uc santa cruz', uci: 'uc irvine', ucr: 'uc riverside', ucd: 'uc davis',
 };
+// "Cal State" becomes "csu" rather than nothing, so "Cal State Fullerton" and
+// "Fullerton College" (or CSU and community college Bakersfield) stay apart,
+// and Boston College is not Boston University.
 function canonKey(name) {
   return String(name || '').toLowerCase()
     .replace(/\b[a-z]{3,5}\b/g, w => COLLEGE_ALIASES[w] || w)
     .replace(/\bsan luis obispo\b/g, 'slo')
-    .replace(/\b(cal|california) state( university)?\b,?/g, '')
+    .replace(/\bboston college\b/g, 'boston bc')
+    .replace(/\b(cal|california) state( university)?\b,?/g, 'csu')
     .replace(/\b(university|college|the|of|at)\b/g, '')
     .replace(/gavill?an/g, 'gavilan')
     .replace(/[^a-z]/g, '');
@@ -317,6 +321,7 @@ const METRICS = {
 // ── State ──────────────────────────────────────────────────────────────────
 let allData = [], scatterData = [], collegeCount = 0, activeCollegeFilter = 'All';
 let activeChartType = 'uw', searchFilter = '', activeFilter = null, slmFilter = null;
+let chartView = 'chart';     // 'table' shows the chart's table in its place (Detailed and up)
 let chartExpanded = false;   // false: colleges with one report are folded away
 let entriesShown = 0;        // how many student cards are on screen
 let view = 'colleges';        // colleges | numbers | students
@@ -533,6 +538,7 @@ async function loadData() {
   }
   if (seq !== _loadSeq) return;
   allData = rows;
+  migrateSaved();
   _dataLoadedAt = new Date();
   setLoadState('ready');
   renderResults();
@@ -727,6 +733,16 @@ function setChartSort(v) { chartSort = v; chartExpanded = false; writeUrlState(t
 // Saved colleges live in this browser only.
 const SAVED_KEY = 'cr_saved';
 let saved = new Set((() => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch (e) { return []; } })());
+// Stars saved before Cal State names kept their "csu" (Dec 5) used the bare
+// city as the key; move them to the college's current key.
+function migrateSaved() {
+  const keys = new Set(allData.map(r => canonKey(r.college_name)));
+  const moved = [...saved].map(k => !keys.has(k) && keys.has('csu' + k) ? 'csu' + k : k);
+  if (moved.some(k => !saved.has(k))) {
+    saved = new Set(moved);
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify([...saved])); } catch (e) {}
+  }
+}
 function toggleSaved(key) {
   saved.has(key) ? saved.delete(key) : saved.add(key);
   try { saved.size ? localStorage.setItem(SAVED_KEY, JSON.stringify([...saved])) : localStorage.removeItem(SAVED_KEY); } catch (e) {}
@@ -1005,6 +1021,11 @@ function buildChart(opts) {
   document.getElementById('chart-foot').hidden = !cols.length;
 
   renderLegend(legendEl, used, shown);
+  // Table view swaps the marks for the table; an empty view keeps its message.
+  const section = document.getElementById('chart-section');
+  section.dataset.show = cols.length && !simple ? chartView : 'chart';
+  document.getElementById('chart-table-wrap').open ||= section.dataset.show === 'table';
+  document.querySelectorAll('[data-chart-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.chartView === chartView ? 'true' : 'false'));
   if (!cols.length) {
     el.textContent = '';
     renderChartEmpty(el, rows);
@@ -1220,8 +1241,13 @@ function renderChartTable(cols) {
   cap.textContent = `Decisions plotted in the chart (${METRICS[activeChartType].label}), by college. Same colleges and order as the chart.`;
   table.appendChild(cap);
   const thead = table.createTHead().insertRow();
-  ['College', 'Shown', ...DECISION_ORDER.map(d => capital(DECISION_NOUN[d][1]))].forEach(h => {
-    const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; thead.appendChild(th);
+  // Decision columns are headed by the legend's shapes; on phones the words
+  // are left to screen readers so the table fits without sideways scrolling.
+  ['College', 'Total', ...DECISION_ORDER].forEach((h, i) => {
+    const th = document.createElement('th'); th.scope = 'col';
+    if (i < 2) th.textContent = h;
+    else th.append(decisionIcon(h), Object.assign(document.createElement('span'), { className: 'th-l', textContent: capital(DECISION_NOUN[h][1]) }));
+    thead.appendChild(th);
   });
   const tbody = table.createTBody();
   cols.forEach(g => {
@@ -1237,7 +1263,7 @@ function renderChartTable(cols) {
     th.appendChild(b);
     tr.appendChild(th);
     tr.insertCell().textContent = rows.length;
-    DECISION_ORDER.forEach(d => { tr.insertCell().textContent = rows.filter(p => p.r.decision === d).length; });
+    DECISION_ORDER.forEach(d => { const n = rows.filter(p => p.r.decision === d).length, td = tr.insertCell(); td.textContent = n; if (!n) td.className = 'zero'; });
   });
   host.appendChild(table);
 }
@@ -2043,9 +2069,15 @@ function renderStatsInline(allRows) {
     `<section class="stat-group"><h3 class="stat-q">${t}</h3><div class="stat-panel">${html || '<p class="scope-note">Not enough data in this view yet.</p>'}</div></section>`).join('');
 }
 // ── College autocomplete ───────────────────────────────────────────────────
+// One suggestion per college, using the same key as the chart and the
+// duplicate check: a submitted "SJSU" isn't offered beside "San Jose State".
 function getKnownColleges() {
-  const submitted = allData.map(r=>r.college_name).filter(Boolean);
-  return [...new Set([...ALL_COLLEGES, ...submitted])].sort();
+  const byKey = new Map();
+  [...ALL_COLLEGES, ...allData.map(r => r.college_name).filter(Boolean)].forEach(c => {
+    const k = canonKey(c) || c.toLowerCase();
+    if (!byKey.has(k)) byKey.set(k, c);
+  });
+  return [...byKey.values()].sort();
 }
 function addCollege(name='', decision='', decisionType='RD', schoolType='University', enrolling='', scholarship='', sport='') {
   const id = collegeCount++;
@@ -2581,6 +2613,11 @@ function bindUi() {
   // Chart
   document.querySelectorAll('[data-metric]').forEach(b => b.addEventListener('click', () => switchChart(b.dataset.metric)));
   $('compare-open').addEventListener('click', openCompare);
+  document.querySelectorAll('[data-chart-view]').forEach(b => b.addEventListener('click', () => {
+    chartView = b.dataset.chartView;
+    buildChart();
+    if (chartView === 'table') document.getElementById('chart-table').focus({ preventScroll: true });
+  }));
   // Searching is a first thing to do, so it works from Simple too: college
   // rows only exist from Detailed up, so the first letter moves there.
   $('college-search').addEventListener('input', e => {

@@ -364,13 +364,21 @@ html[data-detail="1"] .c-star:not(.c-caret) { visibility: hidden; }
 .chart-empty p { margin-bottom: .9rem; overflow-wrap: anywhere; }
 .chart-empty-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
 .chart-table-wrap { width: 100%; }
+/* Table view: the table takes the chart's place, right under the tools. */
+#chart-section[data-show="table"] :is(#chart-main, #chart-axis-title) { display: none !important; }
+#chart-section[data-show="table"] .chart-foot { display: flex; flex-direction: column; }
+#chart-section[data-show="table"] .chart-table-wrap { order: -1; }
+#chart-section[data-show="table"] .chart-table-wrap > summary { display: none; }
+.seg-view button { padding: 0 .7rem; }
 .chart-table-wrap summary { cursor: pointer; font-size: .875rem; font-weight: 600; padding: .4rem 0; width: fit-content; }
 .chart-table-scroll { overflow-x: auto; max-width: 100%; }
 .chart-table, .mini-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .chart-table caption, .mini-table caption { text-align: left; color: var(--text-3); font-size: .8125rem; padding: .4rem 0; }
 .chart-table th, .chart-table td { padding: .4rem .5rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .chart-table th:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.chart-table button { color: var(--accent); text-decoration: underline; padding: .2rem 0; font-weight: 500; }
+.chart-table button { color: var(--accent); text-decoration: underline; padding: .2rem 0; font-weight: 500; text-align: left; }
+.chart-table thead th .d-icon { vertical-align: -1px; margin-right: .3rem; }
+.chart-table td.zero { color: var(--text-muted); }
 .mini-table th, .mini-table td { text-align: right; padding: .35rem 0; border-bottom: 1px solid var(--line); font-weight: 500; }
 .mini-table th[scope="row"] { text-align: left; color: var(--text-2); font-weight: 400; }
 .mini-table thead th { font-size: .8125rem; color: var(--text-3); font-weight: 400; }
@@ -702,9 +710,13 @@ footer strong, footer a { color: var(--text); }
   html:not([data-detail="1"]) .level-caption { display: none; }
   #chart-section > .section-head { gap: .15rem .6rem; margin-bottom: .5rem; }
   #chart-section > .section-head h2 { flex: 1 1 0; min-width: 0; font-size: 1.12rem; }
-  #chart-section > .section-head .chart-tools-end { flex: none; margin-left: auto; order: 1; }
-  #chart-section > .section-head .scope-note { order: 2; flex: 1 1 100%; }
-  #compare-open { min-height: 38px; padding: 0 .7rem; font-size: .85rem; }
+  /* Line 1: heading and Chart / Table. Line 2: the count and Compare, as a link. */
+  #chart-section > .section-head h2 { flex: 1 1 auto; }
+  #chart-section > .section-head .chart-tools-end { display: contents; }
+  #chart-section > .section-head .seg-view { flex: none; order: 1; }
+  #chart-section > .section-head .seg-view button { min-height: 38px; font-size: .82rem; }
+  #chart-section > .section-head .scope-note { order: 2; flex: 1 1 auto; }
+  #compare-open { order: 3; min-height: 0; padding: .65rem .2rem; margin: -.65rem 0 -.65rem auto; background: none; box-shadow: none; color: var(--accent); font-size: .85rem; font-weight: 650; }
   .chart-scope { font-size: .8rem; margin: 0 0 .5rem; }
   .chart-tools { gap: .4rem .5rem; padding-bottom: .2rem; }
   .chart-tools .seg { flex: 1 1 0; min-width: 0; }
@@ -715,6 +727,10 @@ footer strong, footer a { color: var(--text); }
   #legend { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 0 1rem; min-height: 0; -webkit-mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent); }
   #legend::-webkit-scrollbar { display: none; }
   .legend-item { flex: none; white-space: nowrap; font-size: .82rem; gap: .3rem; padding: 0 .4rem; }
+  .chart-table .th-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chart-table thead th .d-icon { margin: 0; width: 14px; height: 14px; }
+  .chart-table th, .chart-table td { padding: .45rem .35rem; }
+  .chart-table th:first-child { padding-left: 0; }
   .pick select { flex: 1; max-width: none !important; }
   .stu-tools .pick { flex: 1 1 0; }
   .stu-tools .pick:nth-of-type(2) { flex: 1 1 100%; }

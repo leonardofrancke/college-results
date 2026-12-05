@@ -643,6 +643,9 @@ describe('audit 2026-11-25', () => {
     assert.equal(await p.evaluate(() => isInState({ college_name: 'UCLA' })), true);
     const key = n => p.evaluate(x => canonKey(x), n);
     for (const [a, b] of [['SJSU', 'San Jose State'], ['UCSD', 'UC San Diego'], ['CSUMB', 'Cal State Monterey Bay'], ['Cal Poly San Luis Obispo', 'Cal Poly SLO']]) assert.equal(await key(a), await key(b), a);
+    for (const [a, b] of [['CSU Fullerton', 'California State University, Fullerton'], ['CSUF', 'Cal State Fullerton']]) assert.equal(await key(a), await key(b), a);
+    // Different schools that only differ in "College", "University" or "Cal State" stay apart.
+    for (const [a, b] of [['Boston College', 'Boston University'], ['Fullerton College', 'Cal State Fullerton'], ['Bakersfield College', 'CSU Bakersfield']]) assert.notEqual(await key(a), await key(b), a);
     const rate = n => p.evaluate(x => getAcceptRate(x), n);
     assert.equal(await rate('American river college'), null, 'open-admission college has no borrowed rate');
     assert.equal(await rate('The Ohio state university'), 61);
@@ -1137,6 +1140,43 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
       bar: document.querySelector('.views').getBoundingClientRect().top,
     }));
     assert.ok(row <= bar, `first row ends at ${row}, bar starts at ${bar}`);
+    await p.context().close();
+  });
+});
+
+describe('Chart / Table and one suggestion per college (Dec 5 review, second pass)', () => {
+  test('Table puts the table where the chart was, and Chart brings it back', async () => {
+    const p = await page({ detail: '2' });
+    const names = () => p.$$eval('#chart-table tbody th button', b => b.map(x => x.textContent));
+    await p.click('[data-chart-view="table"]');
+    assert.equal(await p.isVisible('#chart-main'), false);
+    assert.ok(await p.isVisible('#chart-table table'));
+    assert.equal(await p.getAttribute('[data-chart-view="table"]', 'aria-pressed'), 'true');
+    const chartNames = await p.evaluate(() => _chartCols);
+    assert.deepEqual(await names(), chartNames, 'same colleges, same order');
+    await p.click('[data-chart-view="chart"]');
+    assert.ok(await p.isVisible('#chart-main .c-row'));
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+
+  test('on a phone the table fits without sideways scrolling', async () => {
+    const p = await page({ detail: '2', viewport: { width: 390, height: 844 } });
+    await p.click('[data-chart-view="table"]');
+    const { sw, cw } = await p.$eval('#chart-table', e => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+    assert.ok(sw <= cw + 1, `table ${sw}px in ${cw}px`);
+    await p.context().close();
+  });
+
+  test('form suggestions offer each college once', async () => {
+    const p = await page({ path: '/?page=submit', wait: false });
+    await p.waitForSelector('#cn-0');
+    await p.waitForFunction(() => allData.length > 0);
+    const keys = await p.evaluate(() => getKnownColleges().map(canonKey));
+    assert.equal(new Set(keys).size, keys.length);
+    await p.fill('#cn-0', 'monterey');
+    const sug = await p.$$eval('#sug-0 .sug-item', s => s.map(x => x.textContent));
+    assert.equal(sug.filter(x => /monterey bay|csumb/i.test(x)).length, 1, sug.join(', '));
     await p.context().close();
   });
 });
