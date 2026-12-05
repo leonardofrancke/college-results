@@ -43,16 +43,16 @@
     <tbody>
       <tr><td>Students who shared</td><td>Students</td><td>Submission groups in the current view (school category and Students like you).</td></tr>
       <tr><td>Got into at least one</td><td>Students</td><td>Groups with at least one "Accepted" in the current view.</td></tr>
-      <tr><td>Four-year colleges said yes to</td><td>Applications</td><td>Accepted ÷ (accepted + rejected + waitlisted), at four-year colleges. Pending decisions are left out. Community colleges are left out because they admit everyone; trade schools and entries with no college aren't counted either.</td></tr>
+      <tr><td>Four-year colleges said yes to</td><td>Applications</td><td>Accepted ÷ (accepted + rejected), at four-year colleges. Waitlisted and pending decisions are counted beside it, not in it. Community colleges are left out because they admit everyone; trade schools and entries with no college aren't counted either.</td></tr>
       <tr><td>Average unweighted GPA</td><td>Students</td><td>One value per group. Groups without one are left out.</td></tr>
       <tr><td>Marks at the top of the page</td><td>Applications</td><td>Every reported decision, one mark each. Entries with no college ("None") are left out of the marks, the chart and the statistics.</td></tr>
-      <tr><td>Chart and college details: admitted</td><td>Applications</td><td>Accepted out of all decisions reported for that college, <em>including</em> waitlisted and pending ones. With the SAT axis, only students who reported an SAT score.</td></tr>
+      <tr><td>Chart and college details: admitted</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) for that college, with waitlisted and pending decisions shown separately. With the SAT axis, the chart plots only students who reported an SAT score.</td></tr>
       <tr><td>Compare</td><td>Applications</td><td>Same as college details, plus ranges over accepted applications only.</td></tr>
       <tr><td>Where did people go?</td><td>Students</td><td>Students reporting "enrolling" at each type of school. If nobody in the view has marked enrolling, acceptances are used instead, and the heading says so.</td></tr>
       <tr><td>GPA range by destination</td><td>Applications</td><td>Middle half (25th–75th percentile) and median unweighted GPA of the rows behind "Where did people go?". Only shown with five or more values.</td></tr>
-      <tr><td>Four-year admissions by weighted GPA</td><td>Applications</td><td>Accepted ÷ all decisions in each GPA band at non-open-admission colleges. Pending decisions count in the denominator here.</td></tr>
-      <tr><td>Early vs Regular</td><td>Applications</td><td>Accepted ÷ (accepted + rejected + waitlisted) at non-open-admission colleges, by EA/ED vs RD.</td></tr>
-      <tr><td>Most applied schools</td><td>Applications</td><td>Colleges with two or more reported decisions, spelling variants grouped.</td></tr>
+      <tr><td>Four-year admissions by weighted GPA</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) in each GPA band at non-open-admission colleges.</td></tr>
+      <tr><td>Early vs Regular</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) at non-open-admission colleges, by EA/ED vs RD.</td></tr>
+      <tr><td>Most applied schools</td><td>Applications</td><td>Colleges with two or more reported decisions, spelling variants grouped. Shows how many applied and accepted ÷ (accepted + rejected).</td></tr>
       <tr><td>Popular majors</td><td>Students</td><td>Intended major, one per group, ignoring capitals and punctuation.</td></tr>
     </tbody>
   </table>
@@ -62,8 +62,8 @@
 
   <h2 id="outcomes">Waitlists, pending decisions and missing values</h2>
   <ul>
-    <li>Decisions are one of Accepted, Rejected, Waitlisted or Pending. A waitlist counts as "not accepted" wherever a rate is shown; there is no later update unless the student edits their entry.</li>
-    <li>Pending decisions are excluded from the summary accept rate and the Early vs Regular comparison, but included in the college-details rate and the GPA-band rates (which therefore read lower while decisions are still out).</li>
+    <li>Decisions are one of Accepted, Rejected, Waitlisted or Pending. There is no later update unless the student edits their entry.</li>
+    <li>Every admission rate on the site is the same calculation: accepted ÷ (accepted + rejected). Waitlisted and pending decisions aren't final, so they're shown as their own count instead of lowering the rate. A rate can't drift just because decisions are still out.</li>
     <li>Optional fields (SAT, ACT, rank, essay rating, major) are often blank. Anything that uses them only covers the students who filled them in. The SAT chart, for example, only plots submissions that include an SAT score.</li>
   </ul>
 
@@ -73,8 +73,8 @@
   <h2 id="schools">School categories</h2>
   <p>Students type college names freely, so categories are worked out from the name: UC and CSU by name pattern; "Public" from a list of public universities plus name patterns; "Private" for four-year colleges that aren't on the public list; "Community" by a list of local community colleges or the school type the student picked; T20, Ivies and liberal arts colleges by exact name lists. Because these are name matches, a college spelled differently from the list (for example "Stanford University" instead of "Stanford") can land in a different category or none.</p>
 
-  <h2 id="admission-rates">Overall admission rates ("unverified estimate")</h2>
-  <p>College details, Compare and "Hardest schools" show an approximate overall admission rate for many colleges. These come from a table built into the site. <strong>The table records no source or year for its figures</strong>, and a note in the site's code says several UC and CSU figures were found to be out of date and corrected in August 2026 while the rest were not re-checked. That's why they're labeled unverified estimates. For a college's real figure, use the college's own Common Data Set or the U.S. Department of Education's College Navigator.</p>
+  <h2 id="admission-rates">Overall admission rates</h2>
+  <p>The site no longer shows colleges' overall admission rates. The figures it used to show came from a table with no source or year, so they couldn't be checked. For a college's real figure, use the college's own Common Data Set or the U.S. Department of Education's College Navigator, and note which year and which applicants it covers.</p>
 
   <h2 id="not-chances">Why these aren't your chances</h2>
   <ul>
@@ -97,8 +97,7 @@
   <h2 id="known-issues">Known inconsistencies</h2>
   <p>These are documented rather than "fixed" because fixing them means changing how existing submissions are grouped or counted, which is under review:</p>
   <ul>
-    <li>Spelling variants of a college are merged by name everywhere except the student list, which shows exactly what was typed. Common short names (SJSU, UCSD, CSUMB) are recognized; an unusual spelling is still counted as a separate college.</li>
-    <li>Rates use different denominators (with or without pending and waitlisted decisions), as listed above.</li>
+    <li>Spelling variants of a college are merged by name everywhere except the student list, which shows exactly what was typed. Common short names (SJSU, UCSD, CSUMB) are recognized, including in search and the form's suggestions; an unusual spelling is still counted as a separate college.</li>
     <li>T20, Ivies and LACs match exact names, so some colleges are missing from them. "In or out of California" leaves out trade schools, whose location isn't known.</li>
   </ul>
 

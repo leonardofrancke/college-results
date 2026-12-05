@@ -269,7 +269,8 @@ describe('detail level (zoom)', () => {
     const before = await dots();
     const first = p.locator('.is-type .c-name').first();
     assert.equal(await first.getAttribute('aria-expanded'), 'false');
-    const n = +(await p.textContent('.is-type .c-count')).split(' of ')[1];
+    // The count column leaves out waitlists and pending (2026-12-04), so count the row's own marks.
+    const n = await p.locator('.is-type').first().locator('.chart-dot').count();
     await first.click();
     assert.equal(await p.locator('.is-type .c-name').first().getAttribute('aria-expanded'), 'true');
     const kids = await p.$$eval('.is-kid .chart-dot', d => d.length);

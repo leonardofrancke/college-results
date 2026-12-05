@@ -129,7 +129,7 @@
       <div class="filters-in">
         <h2 class="sr-only" id="schools-label">School category</h2>
         <div class="filter-bar" id="college-filter-bar" role="group" aria-labelledby="schools-label"><button type="button" class="filter-pill" data-schools="All" aria-pressed="true">All<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="UCs" aria-pressed="false">UCs<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="CSUs" aria-pressed="false">CSUs<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Public" aria-pressed="false">Public<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Private" aria-pressed="false">Private<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="T20" aria-pressed="false">Top 20<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Ivies" aria-pressed="false">Ivies<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Community" aria-pressed="false">Community<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Trade" aria-pressed="false">Trade<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="LACs" aria-pressed="false">Liberal arts<span class="n" aria-hidden="true"></span></button></div>
-        <button type="button" class="slm-toggle" id="slm-toggle" aria-expanded="false" aria-controls="slm-panel">You<span id="slm-toggle-n"></span></button>
+        <button type="button" class="slm-toggle" id="slm-toggle" aria-expanded="false" aria-controls="slm-panel">My GPA<span id="slm-toggle-n"></span></button>
       </div>
       <div class="slm-active" id="slm-active" role="group" aria-label="Active student filters"></div>
     </div>
@@ -163,7 +163,7 @@
           <div id="chart-main" role="group" aria-labelledby="chart-heading" aria-describedby="chart-instructions"></div>
           <div class="chart-foot" id="chart-foot" hidden>
             <button type="button" class="btn-quiet" id="chart-more" aria-controls="chart-main" hidden></button>
-            <p class="scope-note chart-note">Each dot is one college's answer to one student. The soft line runs from the lowest to the highest GPA that got in. Sorting by GPA or SAT goes by the middle student.</p>
+            <p class="scope-note chart-note">Each dot is one college's answer to one student. The soft line runs from the lowest to the highest GPA that got in. “Admitted” counts accepted out of accepted plus rejected; waitlists and pending decisions aren't final, so they're left out of it. Sorting by GPA or SAT goes by the middle student.</p>
             <details class="chart-table-wrap" id="chart-table-wrap">
               <summary>Show chart as a table</summary>
               <div class="chart-table-scroll" id="chart-table" tabindex="0" role="region" aria-label="Chart as a table"></div>
@@ -228,7 +228,6 @@
           <select id="slm-major"><option value="">Any major</option></select>
         </div>
       </form>
-      <p class="slm-status" id="slm-status" role="status" aria-live="polite"></p>
           <p class="slm-status" id="slm-status" role="status" aria-live="polite"></p>
           <div class="you-panel" id="you-panel" hidden></div>
         </section>
@@ -238,7 +237,7 @@
           <p class="summary" id="summary">Loading results…</p>
           <div class="field" aria-hidden="true"><div class="field-marks" id="field-marks"></div><div class="field-key" id="field-key"></div></div>
           <button type="button" class="btn-quiet cta" data-action="cta-share">Add your results</button>
-          <button type="button" class="btn-quiet share" data-action="share-view"><span aria-live="polite">Copy link to this view</span></button>
+          <button type="button" class="btn-quiet share" data-action="share-view"><span aria-live="polite" id="share-label">Copy link to this view</span></button>
         </section>
       </aside>
     </div>
@@ -275,11 +274,11 @@
       <div class="form-row-3">
         <div class="form-group">
           <label for="f-sat">SAT score</label>
-          <input type="number" inputmode="numeric" id="f-sat" placeholder="e.g. 1480">
+          <input type="number" inputmode="numeric" id="f-sat" min="400" max="1600" step="10" placeholder="e.g. 1480">
         </div>
         <div class="form-group">
           <label for="f-act">ACT score</label>
-          <input type="number" inputmode="numeric" id="f-act" placeholder="e.g. 33">
+          <input type="number" inputmode="numeric" id="f-act" min="1" max="36" placeholder="e.g. 33">
         </div>
         <div class="form-group">
           <label for="f-rank">Class rank</label>
@@ -359,7 +358,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=a76741f6"></script>
+<script src="/app.js?v=c61bd77a"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">

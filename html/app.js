@@ -126,6 +126,15 @@ function canonKey(name) {
     .replace(/[^a-z]/g, '');
 }
 
+// Search text against a college name: plain substring, or the same words once
+// abbreviations are expanded, so "SJSU" finds "San Jose State University".
+function nameMatches(name, q) {
+  name = String(name || '').toLowerCase();
+  if (name.includes(q)) return true;
+  const qk = canonKey(q);
+  return qk.length >= 3 && canonKey(name).includes(qk);
+}
+
 // Free-text college names collect spelling variants ("Gavilan college" vs
 // "Gavilan"); group rows by canonKey and pick each group's most common
 // actual spelling as the display name. Shared by the scatter chart and the
@@ -332,6 +341,16 @@ const CHART_MIN_ROWS = 10, ENTRIES_PAGE = 10;
 // Below this many decisions a percentage says nothing, so only counts show.
 const MIN_RATE_N = 5;
 const admitted = (a, n) => n >= MIN_RATE_N ? `${a} of ${n} (${Math.round(a / n * 100)}%)` : `${a} of ${n}`;
+// One admission rate everywhere: accepted ÷ (accepted + rejected). Waitlists
+// and pending decisions aren't resolved, so they're counted beside the rate
+// instead of quietly lowering it in some views and not others.
+function tally(rows) {
+  const t = { yes: 0, no: 0, open: 0 };
+  rows.forEach(r => { if (r.decision === 'Accepted') t.yes++; else if (r.decision === 'Rejected') t.no++; else t.open++; });
+  t.n = t.yes + t.no;
+  return t;
+}
+const openText = t => t.open ? `${t.open} waitlisted or pending` : '';
 // Honour the OS "reduce motion" setting everywhere: every effect below checks
 // this and falls back to showing the final state immediately.
 const REDUCED_MOTION = window.matchMedia
@@ -574,6 +593,7 @@ function renderResults(opts) {
   renderField(rows);
   renderYou(rows);
   renderSlmChips();
+  syncSlmStatus();
   buildChart({ motion: !!(opts && opts.motion), morph: !!(opts && opts.morph) });
   renderFacts(rows);
   renderStatsInline(rows);
@@ -632,8 +652,7 @@ function renderSummary(rows) {
   const gpas = [...students.values()].map(s => s.gpa).filter(g => !isNaN(g));
   // Per application, at colleges that can say no (open-admission colleges
   // accept everyone, which pushed this to ~99%).
-  const decided = rows.filter(r => isFourYear(r) && ['Accepted', 'Rejected', 'Waitlisted'].includes(r.decision));
-  const yes = decided.filter(r => r.decision === 'Accepted').length;
+  const t = tally(rows.filter(isFourYear));
 
   const el = document.getElementById('summary');
   el.textContent = '';
@@ -643,14 +662,15 @@ function renderSummary(rows) {
     el.textContent = slmFilter ? 'No students match these filters.'
       : all ? 'Nobody has shared results yet.' : `Nobody has reported applying to ${noun} yet.`;
   } else {
+    if (n < MIN_RATE_N) el.append(Object.assign(document.createElement('b'), { className: 'few', textContent: 'Too few reports to draw a conclusion.' }), ' ');
     el.append(num('s0', n), ` student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''} ${all ? 'shared their results' : 'applied to ' + noun}. `,
       num('s1', ok), all ? ' got into at least one college.' : ' got into at least one.');
-    if (decided.length) el.append(' Four-year colleges said yes ', num('s2', `${yes} of ${decided.length}`), ` time${decided.length !== 1 ? 's' : ''}${decided.length >= MIN_RATE_N ? ` (${Math.round(yes / decided.length * 100)}%)` : ''}.`);
+    if (t.n) el.append(' Four-year colleges said yes ', num('s2', `${t.yes} of ${t.n}`), ` time${t.n !== 1 ? 's' : ''}${t.n >= MIN_RATE_N ? ` (${Math.round(t.yes / t.n * 100)}%)` : ''}${t.open ? `, not counting ${openText(t)}` : ''}.`);
     if (gpas.length) el.append(' Average unweighted GPA: ', num('s3', (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2)), '.');
   }
   const answers = rows.filter(r => !isNoCollege(r)).length;
   document.getElementById('lede').textContent = !n ? el.textContent
-    : `${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}, ${answers} answer${answers !== 1 ? 's' : ''} from colleges. Each dot is one answer, placed by that student's ${METRICS[activeChartType].label}.`;
+    : `${n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : ''}Class of 2026, shared voluntarily: ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}, ${answers} answer${answers !== 1 ? 's' : ''} from colleges. Each dot is one answer, placed by that student's ${METRICS[activeChartType].label}.`;
   document.getElementById('page-meta').textContent =
     `Class of 2026${all ? '' : ', ' + categoryLabel(activeCollegeFilter)}${slmFilter ? ', ' + slmParts().map(p => p.text).join(', ') : ''}`;
 }
@@ -917,7 +937,7 @@ function buildChart(opts) {
   cols.sort((a, b) => (CHART_SORTS[chartSort].fn(a, b)) || a.name.localeCompare(b.name));
   const simple = detail === 1;
   if (savedOnly) cols = cols.filter(g => saved.has(g.key));
-  if (searchFilter) cols = cols.filter(g => g.name.toLowerCase().includes(searchFilter) || g.pts.some(p => p.r.college_name.toLowerCase().includes(searchFilter)));
+  if (searchFilter) cols = cols.filter(g => nameMatches(g.name, searchFilter) || g.pts.some(p => nameMatches(p.r.college_name, searchFilter)));
   // Highlighting a decision narrows the list to colleges that have one.
   const used = DECISION_ORDER.filter(d => cols.some(g => g.pts.some(p => p.match && p.r.decision === d)));
   if (activeFilter && used.includes(activeFilter)) cols = cols.filter(g => g.pts.some(p => p.match && p.r.decision === activeFilter));
@@ -998,7 +1018,7 @@ function buildChart(opts) {
     const shown = (g.all || g.pts).filter(p => p.match);
     const counts = {};
     shown.forEach(p => { counts[p.r.decision] = (counts[p.r.decision] || 0) + 1; });
-    const acc = shown.filter(p => p.r.decision === 'Accepted');
+    const acc = shown.filter(p => p.r.decision === 'Accepted'), t = tally(shown.map(p => p.r));
     const summary = DECISION_ORDER.filter(d => counts[d]).map(d => `${counts[d]} ${nounFor(d, counts[d])}`).join(', ');
 
     let s = '<g aria-hidden="true">';
@@ -1027,7 +1047,7 @@ function buildChart(opts) {
       ${type ? `<span class="c-star c-caret" aria-hidden="true"><svg><use href="#i-caret"/></svg></span>` : ''}<button type="button" class="c-star"${type ? ' hidden' : ''} data-save="${escHtml(g.key)}" tabindex="-1" aria-pressed="${saved.has(g.key)}" aria-label="Save ${escHtml(g.name)}"><svg aria-hidden="true"><use href="#i-star"/></svg></button>
       <button type="button" class="c-name" data-col="${i}" data-focus-key="col:${escHtml(g.key)}" tabindex="${i === roving ? 0 : -1}" ${type ? `aria-expanded="${g.open}"` : ''} aria-label="${escHtml(g.name)}, ${shown.length} answer${shown.length !== 1 ? 's' : ''}: ${summary}. ${type ? (g.open ? 'Hide colleges' : 'Show colleges') : 'Open details'}"><span>${escHtml(g.name)}</span></button>
       <div class="c-plot"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${escHtml(g.name)} decisions">${s}</svg></div>
-      <div class="c-count" aria-hidden="true"><b>${acc.length}</b> of ${shown.length}</div>
+      <div class="c-count" aria-hidden="true">${t.n ? `<b>${t.yes}</b> of ${t.n}` : '–'}</div>
     </div>`;
   });
   el.insertAdjacentHTML('beforeend', html);
@@ -1321,8 +1341,7 @@ function openCollegeDetail(name, opts) {
   if (!rows.length) return;
   if (!(opts && opts.track === false)) trackEvent('college_click', name);
   const shownName = displayNamer(scatterData)(rows[0].college_name);
-  const total = rows.length, acc = rows.filter(r => r.decision === 'Accepted');
-  const extRate = getAcceptRate(shownName);
+  const total = rows.length, acc = rows.filter(r => r.decision === 'Accepted'), t = tally(rows);
   const bars = DECISION_ORDER.map(d => ({ d, n: rows.filter(r => r.decision === d).length })).filter(x => x.n).map(({ d, n }) => `
     <div class="bar-row"><div class="bar-label">${capital(DECISION_NOUN[d][1])}</div><div class="bar-track" aria-hidden="true"><div class="bar-fill b-${d}" style="width:${n / total * 100}%"></div></div><div class="bar-val">${n}</div></div>`).join('');
   const facts = [['gpa', 'Unweighted GPA', 2], ['gpa_weighted', 'Weighted GPA', 2], ['sat', 'SAT', 0]].map(([k, label, dg]) => {
@@ -1331,13 +1350,13 @@ function openCollegeDetail(name, opts) {
   }).join('');
   document.getElementById('college-modal-content').innerHTML = `
     <h2 id="college-modal-title" tabindex="-1">${escHtml(shownName)}</h2>
-    <p class="modal-lead"><b>${acc.length} of ${total}</b> admitted${total >= MIN_RATE_N ? ` (${Math.round(acc.length / total * 100)}%)` : ''}.${escHtml(scopeText())}</p>
+    <p class="modal-lead">${t.n ? `<b>${admitted(t.yes, t.n)}</b> admitted among decided reports` : 'No final decisions yet'}${t.open ? `, plus ${openText(t)}` : ''}.${escHtml(scopeText())}</p>
     <div class="modal-acts"><button type="button" class="btn-quiet btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button><button type="button" class="btn-quiet" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`}</button></div>
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} Live Oak report${total !== 1 ? 's' : ''}. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
     <div class="modal-section"><h3>Decisions</h3>${bars}</div>
     ${facts ? `<div class="modal-section"><h3>Admitted students</h3><table class="mini-table"><thead><tr><td></td><th scope="col">Range</th><th scope="col">Average</th></tr></thead><tbody>${facts}</tbody></table></div>` : ''}
-    <p class="scope-note">${extRate ? `About ${extRate}% overall admission rate (unverified estimate). ` : ''}<a href="/methodology.html">How these numbers work</a></p>`;
+    <p class="scope-note">Reports Live Oak students chose to share. <a href="/methodology.html">How these numbers work</a></p>`;
   _openCollegeName = shownName;
   if (!_suppressUrlWrite) writeUrlState(true);
   openModal('college-modal', { returnKey: 'col:' + key });
@@ -1398,9 +1417,9 @@ function renderCompare() {
   cols.forEach(c => { c.acc = c.rows.filter(r => r.decision === 'Accepted'); });
   const count = (c, f) => c.rows.filter(f).length;
   const range = (c, k, d) => { const a = rangeText(c.acc, k, d); return a ? a.range : null; };
-  const round = (c, types) => { const r = c.rows.filter(x => types.includes(x.decision_type)); return r.length ? admitted(r.filter(x => x.decision === 'Accepted').length, r.length) : null; };
+  const round = (c, types) => { const t = tally(c.rows.filter(x => types.includes(x.decision_type))); return t.n ? admitted(t.yes, t.n) : null; };
   const lines = [
-    ['Admitted', c => admitted(c.acc.length, c.rows.length)],
+    ['Admitted (of decided)', c => { const t = tally(c.rows); return t.n ? admitted(t.yes, t.n) : null; }],
     ['Waitlists', c => count(c, r => r.decision === 'Waitlisted') || null],
     ['Rejections', c => count(c, r => r.decision === 'Rejected') || null],
     ['Pending', c => count(c, r => r.decision === 'Pending') || null],
@@ -1410,7 +1429,6 @@ function renderCompare() {
     ['Early (EA or ED)', c => round(c, ['EA', 'ED'])],
     ['Going there', c => count(c, r => r.enrolling === 'yes') || null],
     ['Got a scholarship', c => count(c, r => r.scholarship === 'yes') || null],
-    ['Overall rate (unverified)', c => { const r = getAcceptRate(c.name); return r ? `about ${r}%` : null; }],
   ].map(([label, f]) => [label, cols.map(f)]).filter(([, v]) => v.some(x => x !== null));
   host.innerHTML = `<div class="cmp-strips">${cols.map((c, k) => `<div class="cmp-strip"><div class="cmp-strip-name">${escHtml(c.name)}</div><div data-strip="${k}"></div></div>`).join('')}</div>
     <div class="cmp-scroll"><table class="cmp-table"><caption class="sr-only">Comparison of ${cols.length} colleges</caption>
@@ -1577,11 +1595,18 @@ function applySlm() {
   const before = JSON.stringify(slmFilter);
   slmFilter = filter;
   if (JSON.stringify(filter) !== before) renderResults({ motion: true });
-  const n = new Set(viewRows().map(studentKey)).size;
-  const msg = problems.join(' ') || (filter
-    ? (n ? `${n} student${n !== 1 ? 's' : ''} match${n === 1 ? 'es' : ''}. Everything on the page now shows only ${n !== 1 ? 'them' : 'that student'}.` : 'No students match. Try a wider range.')
-    : '');
+  syncSlmStatus(problems);
+}
+// Counts the students in the current view (category included), so it agrees
+// with the panel beside it after a category change, not just after typing.
+function syncSlmStatus(problems) {
   const st = document.getElementById('slm-status');
+  if (!problems) { if (st.classList.contains('is-error')) return; problems = []; }
+  const n = new Set(viewRows().map(studentKey)).size;
+  const where = activeCollegeFilter === 'All' ? '' : ` who applied to ${CATEGORY_NOUN[activeCollegeFilter]}`;
+  const msg = problems.join(' ') || (slmFilter
+    ? (n ? `${n} student${n !== 1 ? 's' : ''}${where} match${n === 1 ? 'es' : ''}. Everything on the page now shows only ${n !== 1 ? 'them' : 'that student'}.` : `No students${where} match. Try a wider range.`)
+    : '');
   if (st.textContent !== msg) st.textContent = msg;
   st.classList.toggle('is-error', !!problems.length);
 }
@@ -1610,6 +1635,8 @@ function renderSlmChips() {
     `<button type="button" class="slm-chip" data-slm-remove="${p.kind}" aria-label="Remove filter: ${escHtml(p.text)}">${escHtml(p.text)}<svg aria-hidden="true"><use href="#i-x"/></svg></button>`).join('')
     + (parts.length > 1 ? '<button type="button" class="btn-link" data-action="slm-clear">Clear all</button>' : '');
   document.getElementById('slm-toggle-n').textContent = parts.length ? ` (${parts.length})` : '';
+  const share = document.getElementById('share-label');
+  if (share && !shareView.t) share.textContent = shareLabel();
 }
 // Every row carries its student's own values. Filtering by SAT only includes
 // students who reported one.
@@ -1665,7 +1692,7 @@ function studentsInView(rows) {
   const key = stu.college && canonKey(stu.college), q = stu.q.trim().toLowerCase();
   if (key) list = list.filter(g => g.colleges.some(c => !isNoCollege(c) && canonKey(c.college_name) === key));
   stu.flags.forEach(f => { list = list.filter(STUDENT_FLAGS[f].test); });
-  if (q) list = list.filter(g => (g.major || '').toLowerCase().includes(q) || g.colleges.some(c => (c.college_name || '').toLowerCase().includes(q)));
+  if (q) list = list.filter(g => (g.major || '').toLowerCase().includes(q) || g.colleges.some(c => nameMatches(c.college_name, q)));
   const s = STUDENT_SORTS[stu.sort];
   if (s.get) {
     const sign = stu.dir === 'asc' ? 1 : -1;
@@ -1865,8 +1892,8 @@ function renderFacts(allRows) {
     const placed = going.filter(r => destOf(r) !== 'Trade school'), home = uniq(placed.filter(isInState)), all = uniq(placed);
     if (all) out.push(fact(`${areOf(home, all)} staying in California.`, dots(home, all - home) + `<p>${home} of ${all} student${all !== 1 ? 's' : ''}</p>`));
   }
-  const four = data.filter(r => isFourYear(r) && r.decision !== 'Pending'), yes = four.filter(r => r.decision === 'Accepted').length;
-  if (four.length) out.push(fact(`Four-year colleges said yes ${yes} of ${four.length} time${four.length !== 1 ? 's' : ''}.`, `<div class="unit" aria-hidden="true">${[...four].sort((a, b) => DECISION_ORDER.indexOf(a.decision) - DECISION_ORDER.indexOf(b.decision)).map(r => decisionIcon(r.decision).outerHTML).join('')}</div><p>Community colleges are left out, since they accept everyone.</p>`));
+  const four = data.filter(r => isFourYear(r) && (r.decision === 'Accepted' || r.decision === 'Rejected')), yes = four.filter(r => r.decision === 'Accepted').length;
+  if (four.length) out.push(fact(`Four-year colleges said yes ${yes} of ${four.length} time${four.length !== 1 ? 's' : ''}.`, `<div class="unit" aria-hidden="true">${[...four].sort((a, b) => DECISION_ORDER.indexOf(a.decision) - DECISION_ORDER.indexOf(b.decision)).map(r => decisionIcon(r.decision).outerHTML).join('')}</div><p>Community colleges are left out, since they accept everyone. So are waitlists and pending decisions.</p>`));
   const majors = new Map(), seen = new Set();
   data.forEach(r => {
     const k = studentKey(r), m = normMajor(r.major);
@@ -1901,11 +1928,11 @@ function renderStatsInline(allRows) {
   const apps = new Map();
   data.forEach(r => {
     const k = canonKey(r.college_name);
-    const a = apps.get(k) || { name: name(r.college_name), n: 0, acc: 0, enr: 0 };
-    a.n++; if (r.decision === 'Accepted') a.acc++; if (r.enrolling === 'yes') a.enr++;
+    const a = apps.get(k) || { name: name(r.college_name), n: 0, acc: 0, rej: 0, enr: 0 };
+    a.n++; if (r.decision === 'Accepted') a.acc++; if (r.decision === 'Rejected') a.rej++; if (r.enrolling === 'yes') a.enr++;
     apps.set(k, a);
   });
-  const decided = r => ['Accepted', 'Rejected', 'Waitlisted'].includes(r.decision);
+  const decided = r => r.decision === 'Accepted' || r.decision === 'Rejected';
   const isYes = r => r.decision === 'Accepted';
   const fourYear = data.filter(isFourYear);
 
@@ -1931,21 +1958,17 @@ function renderStatsInline(allRows) {
     return `<div class="bar-row"><div class="bar-label">${d}</div><div class="bar-track is-scale" aria-hidden="true"><i style="left:${pos(lo)}%;width:${Math.max(1, pos(hi) - pos(lo))}%"></i><u style="left:${pos(mid)}%"></u></div><div class="bar-val">${lo.toFixed(2)} to ${hi.toFixed(2)}</div></div>`;
   }).join('');
   const bands = [['Under 2.5', 0, 2.5], ['2.5 to 3.0', 2.5, 3], ['3.0 to 3.5', 3, 3.5], ['3.5 to 4.0', 3.5, 4], ['4.0 to 4.5', 4, 4.5], ['4.5 and up', 4.5, 99]].map(([label, lo, hi]) => {
-    const rows = fourYear.filter(r => { const g = parseFloat(r.gpa_weighted); return g >= lo && g < hi; });
+    const rows = fourYear.filter(r => { const g = parseFloat(r.gpa_weighted); return decided(r) && g >= lo && g < hi; });
     return rows.length ? rateRow(label, rows.filter(isYes).length, rows.length) : '';
   }).join('');
   const grades =
     statBlock('Unweighted GPA by type of school', gpaRange, 'The bar is the middle half of students and the line is the median, on a 1.0 to 4.0 scale.') +
-    statBlock('Four-year admissions by weighted GPA', bands, 'A lower rate in a band usually means those students applied to harder schools.');
+    statBlock('Four-year admissions by weighted GPA', bands, 'Accepted out of accepted plus rejected. A lower rate in a band usually means those students applied to harder schools.');
 
   // 3. Colleges. One applicant is not a trend, so single reports are left out.
   const top = [...apps.values()].filter(a => a.n >= 2).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 12);
-  const hardest = [...apps.values()].filter(a => a.acc && getAcceptRate(a.name) && getAcceptRate(a.name) <= 35 && !isOpenAdmission({ college_name: a.name, school_type: 'University' }))
-    .sort((a, b) => getAcceptRate(a.name) - getAcceptRate(b.name)).slice(0, 8);
   const colleges =
-    statBlock('Most applied to', top.map(a => barRow(a.name, a.n / top[0].n * 100, `${a.acc} of ${a.n} in`, openAttr(a.name))).join('')) +
-    statBlock('Hardest to get into, with at least one yes', hardest.map(a => `<div class="pair-row"><span><button type="button" ${openAttr(a.name)}>${escHtml(a.name)}</button></span><span>${a.acc} of ${a.n} in</span><span>about ${getAcceptRate(a.name)}% overall</span></div>`).join(''),
-      'Ordered by approximate overall admission rates, which are unverified estimates. <a href="/methodology.html#admission-rates">About these rates</a>') +
+    statBlock('Most applied to', top.map(a => barRow(a.name, a.n / top[0].n * 100, `${a.n} applied, ${a.acc} of ${a.acc + a.rej} decided in`, openAttr(a.name))).join(''), 'Waitlists and pending decisions count as applied but not as decided.') +
     statBlock('Every decision', DECISION_ORDER.map(d => ({ d, n: data.filter(r => r.decision === d).length })).filter(x => x.n).map(x => `<div class="bar-row"><div class="bar-label">${capital(DECISION_NOUN[x.d][1])}</div><div class="bar-track" aria-hidden="true"><div class="bar-fill b-${x.d}" style="width:${x.n / data.length * 100}%"></div></div><div class="bar-val">${share(x.n, data.length)}</div></div>`).join(''));
 
   // 4. Timing, money, majors. Four-year colleges only for the first two:
@@ -1979,7 +2002,7 @@ function getKnownColleges() {
   const submitted = allData.map(r=>r.college_name).filter(Boolean);
   return [...new Set([...ALL_COLLEGES, ...submitted])].sort();
 }
-function addCollege(name='', decision='Accepted', decisionType='RD', schoolType='University', enrolling='', scholarship='', sport='') {
+function addCollege(name='', decision='', decisionType='RD', schoolType='University', enrolling='', scholarship='', sport='') {
   const id = collegeCount++;
   const div = document.createElement('div');
   div.id = `cr-${id}`;
@@ -1999,6 +2022,7 @@ function addCollege(name='', decision='Accepted', decisionType='RD', schoolType=
       <select id="cd-${id}" aria-label="Decision" style="width:100%;${inputStyle}"
         onfocus="this.style.borderColor='#a8b8d8';this.style.boxShadow='0 0 0 3px rgba(79,114,196,0.08)'"
         onblur="this.style.borderColor='var(--border-2)';this.style.boxShadow='none'">
+        <option value="" disabled${decision?'':' selected'}>Choose a decision</option>
         ${DECISIONS.map(d=>`<option${d===decision?' selected':''}>${d}</option>`).join('')}
       </select>
     </div>
@@ -2044,12 +2068,11 @@ function showSuggestions(inputId) {
   const sug = document.getElementById(inputId.replace('cn-','sug-'));
   const val = input.value.toLowerCase().trim();
   if (!val) { sug.style.display='none'; return; }
-  const matches = getKnownColleges().filter(c => c.toLowerCase().includes(val));
+  const matches = getKnownColleges().filter(c => nameMatches(c, val));
   if (!matches.length) { sug.style.display='none'; return; }
-  sug.innerHTML = matches.slice(0,7).map(c => {
-    const rate = getAcceptRate(c);
-    return `<div class="sug-item" onmousedown="selectSuggestion('${inputId}','${c.replace(/'/g,"\\'")}');event.preventDefault();">${c}<span class="sug-rate">${rate?rate+'%':''}</span></div>`;
-  }).join('');
+  sug.innerHTML = matches.slice(0,7).map(c =>
+    `<div class="sug-item" onmousedown="selectSuggestion('${inputId}','${c.replace(/'/g,"\\'")}');event.preventDefault();">${escHtml(c)}</div>`
+  ).join('');
   sug.style.display = 'block';
 }
 function selectSuggestion(inputId, val) { document.getElementById(inputId).value=val; hideSuggestions(inputId); }
@@ -2120,6 +2143,13 @@ async function submitForm() {
   if (!document.getElementById('f-consent').checked) { alert('Please check the box confirming your results will be shown publicly (without your name).'); return; }
   if (gpa>4) { alert('Unweighted GPA cannot exceed 4.0'); return; }
   if (gpaW>5) { alert('Weighted GPA cannot exceed 5.0'); return; }
+  const sat = document.getElementById('f-sat').value, act = document.getElementById('f-act').value;
+  if (sat && !(+sat >= 400 && +sat <= 1600)) { alert('SAT score must be between 400 and 1600.'); return; }
+  if (act && !(+act >= 1 && +act <= 36)) { alert('ACT score must be between 1 and 36.'); return; }
+  for (let i=0; i<collegeCount; i++) {
+    const cn = document.getElementById(`cn-${i}`), cd = document.getElementById(`cd-${i}`);
+    if (cn && cn.value.trim() && !cd.value) { alert(`Choose a decision for ${cn.value.trim()}.`); cd.focus(); return; }
+  }
   const rows = [];
   for (let i=0; i<collegeCount; i++) {
     const cn = document.getElementById(`cn-${i}`), cd = document.getElementById(`cd-${i}`);
@@ -2270,9 +2300,13 @@ const UI_ACTIONS = {
 
 // Shares the address of the current view. It never contains a student's own
 // GPA, scores or saved colleges.
+// GPA filters stay on this device, so a shared link can't reproduce them or
+// the "closest to you" sort that depends on them.
+const shareLabel = () => slmFilter ? 'Copy link (without your GPA)' : 'Copy link to this view';
 async function shareView(btn) {
   const u = new URL(location.href);
   if (detail > 1) u.searchParams.set('detail', detail);
+  if (u.searchParams.get('sort') === 'near') u.searchParams.delete('sort');
   const url = u.href;
   if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ title: document.title, url }); } catch (e) {}
@@ -2282,7 +2316,7 @@ async function shareView(btn) {
   try { await navigator.clipboard.writeText(url); label.textContent = 'Link copied'; }
   catch (e) { label.textContent = 'Copy the address bar'; }
   clearTimeout(shareView.t);
-  shareView.t = setTimeout(() => { label.textContent = 'Copy link to this view'; }, 2200);
+  shareView.t = setTimeout(() => { shareView.t = 0; label.textContent = shareLabel(); }, 2200);
 }
 
 function bindUi() {

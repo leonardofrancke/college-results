@@ -19,6 +19,7 @@
     .container { max-width:1200px; margin:2rem auto; padding:0 1.5rem; }
     .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin-bottom:1.5rem; }
     .card h2 { font-size:0.9375rem; font-weight:600; margin-bottom:1rem; color:var(--text2); text-transform:uppercase; letter-spacing:0.05em; }
+    .field-col label { font-size:0.8125rem; font-weight:600; color:var(--text2); margin-bottom:-4px; }
     input[type=text], input[type=password] { padding:9px 12px; border:1px solid var(--border2); border-radius:7px; font-size:0.875rem; font-family:inherit; background:var(--bg); color:var(--text); min-width:180px; }
     .btn { padding:9px 18px; border:none; border-radius:7px; font-size:0.875rem; font-family:inherit; cursor:pointer; font-weight:500; }
     .btn-dark { background:#1a1a1a; color:#fff; }
@@ -89,8 +90,10 @@
   <div class="card" style="max-width:380px;">
     <h2>Log in</h2>
     <div class="field-col">
-      <input type="text" id="login-user" placeholder="Username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" />
-      <input type="password" id="login-pass" placeholder="Password" autocomplete="current-password" />
+      <label for="login-user">Username</label>
+      <input type="text" id="login-user" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <label for="login-pass">Password</label>
+      <input type="password" id="login-pass" autocomplete="current-password" />
       <button class="btn btn-dark" id="login-btn" onclick="doLogin()">Log in</button>
       <div class="err" id="login-err"></div>
     </div>
@@ -103,9 +106,12 @@
     <h2>Set up or reset password</h2>
     <p style="font-size:0.8125rem;color:var(--text2);margin-bottom:1rem;">Enter the security key. An existing username gets the new password; a new username creates an account. Passwords need 5+ characters.</p>
     <div class="field-col">
-      <input type="password" id="setup-secret" placeholder="Security key" />
-      <input type="text" id="setup-user" placeholder="Username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" />
-      <input type="password" id="setup-pass" placeholder="New password" autocomplete="new-password" />
+      <label for="setup-secret">Security key</label>
+      <input type="password" id="setup-secret" />
+      <label for="setup-user">Username</label>
+      <input type="text" id="setup-user" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <label for="setup-pass">New password</label>
+      <input type="password" id="setup-pass" autocomplete="new-password" />
       <button class="btn btn-dark" id="setup-btn" onclick="doSetup()">Save</button>
       <div class="err" id="setup-err"></div>
       <div class="ok" id="setup-ok"></div>

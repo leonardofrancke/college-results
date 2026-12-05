@@ -1,4 +1,5 @@
-// The submission form was restyled and labelled on 2026-11-25; what it sends was not changed. These tests drive it
+// The submission form was restyled and labelled on 2026-11-25; what it sends was not changed.
+// On 2026-12-04 the decision lost its Accepted default and score ranges are checked before sending. These tests drive it
 // the way a student would and capture the requests it makes (mocked, so no
 // record is written anywhere), proving the save/load/delete contract is the
 // same as the audited version: same endpoints, methods, payload shape and
@@ -38,6 +39,8 @@ async function driveForm(p) {
   await p.check('#f-first-gen');
   await p.fill('#cn-0', 'UC Davis');
   await p.keyboard.press('Tab'); await p.waitForTimeout(400);
+  // Since 2026-12-04 a new row starts with no decision, so it has to be picked.
+  await p.selectOption('#cd-0', 'Accepted');
   await p.check('#en-0');
   await p.click('.add-college-btn');
   await p.fill('#cn-1', 'Gavilan');
@@ -114,6 +117,33 @@ test('empty-form validation path is unchanged (no request is sent)', async () =>
   await p.click('#submit-btn');
   await p.waitForTimeout(200);
   assert.equal(alertText, 'Unweighted GPA, weighted GPA, and graduation year are required.');
+  assert.equal(posts, 0);
+  await ctx.close();
+});
+
+test('a college row starts with no decision and cannot be sent without one', async () => {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  let posts = 0;
+  await p.route('**/api/submissions', r => { if (r.request().method() === 'POST') posts++; r.continue(); });
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cn-0');
+  assert.equal(await p.inputValue('#cd-0'), '', 'no decision preselected');
+  await p.fill('#f-gpa', '3.6');
+  await p.fill('#f-gpa-w', '4.1');
+  await p.fill('#cn-0', 'UC Davis');
+  await p.check('#f-consent');
+  let alertText = null;
+  p.once('dialog', d => { alertText = d.message(); d.dismiss(); });
+  await p.click('#submit-btn');
+  await p.waitForTimeout(200);
+  assert.equal(alertText, 'Choose a decision for UC Davis.');
+  await p.fill('#f-sat', '9999');
+  await p.selectOption('#cd-0', 'Accepted');
+  p.once('dialog', d => { alertText = d.message(); d.dismiss(); });
+  await p.click('#submit-btn');
+  await p.waitForTimeout(200);
+  assert.equal(alertText, 'SAT score must be between 400 and 1600.');
   assert.equal(posts, 0);
   await ctx.close();
 });
