@@ -144,6 +144,9 @@ nav { position: sticky; top: 0; z-index: 70; min-height: 64px; background: var(-
 #page-results:not([data-view="numbers"]) [data-in="numbers"],
 #page-results:not([data-view="students"]) [data-in="students"] { display: none; }
 .section-head { display: grid; gap: .3rem; margin-bottom: 1rem; }
+.chart-scope { margin: -.2rem 0 .7rem; font-size: .88rem; color: var(--text-2); }
+.chart-scope:empty { display: none; }
+.chart-scope b { color: var(--text); }
 .section-head-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem .9rem; }
 /* Only errors take up space; "Loading…" is announced, not shown, so the page doesn't jump. */
 .load-status:not(:has(.load-error)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
@@ -172,7 +175,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: 64px; background: var(-
 .tip .btn-main { background: var(--bg); color: var(--text); min-height: 2.2rem; }
 .tip :focus-visible { outline-color: var(--bg); }
 /* What each level leaves out */
-[data-detail="1"] :is(.filters-in, .aside, .chart-tools > :not(#legend):not(.seg), .chart-tools-end, .chart-table-wrap, .chart-note, #stats-inline, #stats-scope-note, .stu-flags, .stu-tools [for="stu-college"], .e-head),
+[data-detail="1"] :is(#chart-scope, .filters-in, .aside, .chart-tools > :not(#legend):not(.seg), .chart-tools-end, .chart-table-wrap, .chart-note, #stats-inline, #stats-scope-note, .stu-flags, .stu-tools [for="stu-college"], .e-head),
 html:not([data-detail="1"]) :is(.lede, #facts),
 #page-results:not([data-view="colleges"]) .lede,
 html:not([data-detail="3"]) :is(#saved-filter, #compare-open, .slm-l3, .stu-flags, .btn-save, .chart-table-wrap) { display: none !important; }

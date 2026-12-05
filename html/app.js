@@ -345,12 +345,17 @@ const admitted = (a, n) => n >= MIN_RATE_N ? `${a} of ${n} (${Math.round(a / n *
 // and pending decisions aren't resolved, so they're counted beside the rate
 // instead of quietly lowering it in some views and not others.
 function tally(rows) {
-  const t = { yes: 0, no: 0, open: 0 };
-  rows.forEach(r => { if (r.decision === 'Accepted') t.yes++; else if (r.decision === 'Rejected') t.no++; else t.open++; });
+  const t = { yes: 0, no: 0, open: 0, missing: 0 };
+  rows.forEach(r => {
+    if (r.decision === 'Accepted') t.yes++;
+    else if (r.decision === 'Rejected') t.no++;
+    else if (r.decision === 'Waitlisted' || r.decision === 'Pending') t.open++;
+    else t.missing++;   // older entries saved without a decision
+  });
   t.n = t.yes + t.no;
   return t;
 }
-const openText = t => t.open ? `${t.open} waitlisted or pending` : '';
+const openText = t => [t.open ? `${t.open} waitlisted or pending` : '', t.missing ? `${t.missing} with no decision` : ''].filter(Boolean).join(' and ');
 // Honour the OS "reduce motion" setting everywhere: every effect below checks
 // this and falls back to showing the final state immediately.
 const REDUCED_MOTION = window.matchMedia
@@ -665,10 +670,15 @@ function renderSummary(rows) {
     if (n < MIN_RATE_N) el.append(Object.assign(document.createElement('b'), { className: 'few', textContent: 'Too few reports to draw a conclusion.' }), ' ');
     el.append(num('s0', n), ` student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''} ${all ? 'shared their results' : 'applied to ' + noun}. `,
       num('s1', ok), all ? ' got into at least one college.' : ' got into at least one.');
-    if (t.n) el.append(' Four-year colleges said yes ', num('s2', `${t.yes} of ${t.n}`), ` time${t.n !== 1 ? 's' : ''}${t.n >= MIN_RATE_N ? ` (${Math.round(t.yes / t.n * 100)}%)` : ''}${t.open ? `, not counting ${openText(t)}` : ''}.`);
+    if (t.n) el.append(' Four-year colleges said yes ', num('s2', `${t.yes} of ${t.n}`), ` time${t.n !== 1 ? 's' : ''}${t.n >= MIN_RATE_N ? ` (${Math.round(t.yes / t.n * 100)}%)` : ''}${openText(t) ? `, not counting ${openText(t)}` : ''}.`);
     if (gpas.length) el.append(' Average unweighted GPA: ', num('s3', (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2)), '.');
   }
   const answers = rows.filter(r => !isNoCollege(r)).length;
+  // The lede is only shown in Simple, so Detailed and Everything repeat the
+  // cohort and the small-sample warning right above the chart.
+  const scopeLine = document.getElementById('chart-scope');
+  scopeLine.textContent = n ? `Class of 2026, shared voluntarily by Live Oak students: ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}${all ? '' : ' who applied to ' + noun}.` : '';
+  if (n && n < MIN_RATE_N) scopeLine.prepend(Object.assign(document.createElement('b'), { textContent: 'Too few reports to draw a conclusion.' }), ' ');
   document.getElementById('lede').textContent = !n ? el.textContent
     : `${n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : ''}Class of 2026, shared voluntarily: ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}, ${answers} answer${answers !== 1 ? 's' : ''} from colleges. Each dot is one answer, placed by that student's ${METRICS[activeChartType].label}.`;
   document.getElementById('page-meta').textContent =
@@ -1350,7 +1360,7 @@ function openCollegeDetail(name, opts) {
   }).join('');
   document.getElementById('college-modal-content').innerHTML = `
     <h2 id="college-modal-title" tabindex="-1">${escHtml(shownName)}</h2>
-    <p class="modal-lead">${t.n ? `<b>${admitted(t.yes, t.n)}</b> admitted among decided reports` : 'No final decisions yet'}${t.open ? `, plus ${openText(t)}` : ''}.${escHtml(scopeText())}</p>
+    <p class="modal-lead">${t.n ? `<b>${admitted(t.yes, t.n)}</b> admitted among decided reports` : 'No final decisions yet'}${openText(t) ? `, plus ${openText(t)}` : ''}.${escHtml(scopeText())}</p>
     <div class="modal-acts"><button type="button" class="btn-quiet btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button><button type="button" class="btn-quiet" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`}</button></div>
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} Live Oak report${total !== 1 ? 's' : ''}. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
@@ -2112,7 +2122,7 @@ async function loadExistingSubmission() {
       document.getElementById('f-first-gen').checked = r.first_gen==='yes';
       document.getElementById('f-year').value = '2026';
       if (r.essay_rating) document.getElementById('f-essay').value = r.essay_rating;
-      data.forEach(row => addCollege(row.college_name||'', row.decision||'Accepted', row.decision_type||'RD', row.school_type||'University', row.enrolling||'', row.scholarship||'', row.sport||''));
+      data.forEach(row => addCollege(row.college_name||'', DECISIONS.includes(row.decision) ? row.decision : '', row.decision_type||'RD', row.school_type||'University', row.enrolling||'', row.scholarship||'', row.sport||''));
       document.getElementById('submit-btn').textContent = 'Update Submission';
       document.getElementById('form-title').textContent = 'Edit your Submission';
       document.getElementById('form-subtitle').textContent = 'Update your results below.';

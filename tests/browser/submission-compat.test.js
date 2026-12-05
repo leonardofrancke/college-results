@@ -148,4 +148,17 @@ test('a college row starts with no decision and cannot be sent without one', asy
   await ctx.close();
 });
 
+test('an older entry saved without a decision loads as "Choose a decision", not Accepted', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(sid => { localStorage.setItem('cr_sid', sid); }, SID);
+  const p = await ctx.newPage();
+  await p.route(`**/api/submissions/${SID}`, r => r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify([{ id: 1, ...EXPECTED_ROW, college_name: 'UC Davis', decision: null, decision_type: 'RD', school_type: 'University', session_id: SID }]) }));
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForFunction(() => document.getElementById('submit-btn').textContent === 'Update Submission');
+  assert.equal(await p.inputValue('#cn-0'), 'UC Davis');
+  assert.equal(await p.inputValue('#cd-0'), '');
+  await ctx.close();
+});
+
 module.exports = { driveForm, EXPECTED_ROW, EXPECTED_COLLEGES };

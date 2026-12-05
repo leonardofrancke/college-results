@@ -987,3 +987,19 @@ describe('restored public fields (operator decision 2026-10-17)', () => {
     await ctx.close();
   });
 });
+
+describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
+  test('Detailed shows the cohort and the warning above the chart; Simple uses the lede', async () => {
+    const p = await page({ detail: '2', path: '/?schools=T20' });
+    const line = p.locator('#chart-scope');
+    assert.ok(await line.isVisible(), 'scope line visible in Detailed');
+    assert.match(await line.textContent(), /Class of 2026, shared voluntarily/);
+    const n = +(await line.textContent()).match(/: (\d+) student/)[1];
+    assert.equal(/Too few reports to draw a conclusion/.test(await line.textContent()), n < 5);
+    await p.click('[data-detail-set="1"]');
+    assert.equal(await line.isVisible(), false, 'hidden in Simple, where the lede says it');
+    assert.match(await p.textContent('#lede'), /Class of 2026, shared voluntarily/);
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+});
