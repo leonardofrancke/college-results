@@ -1,5 +1,6 @@
 // The submission form was restyled and labelled on 2026-11-25; what it sends was not changed.
-// On 2026-12-04 the decision lost its Accepted default and score ranges are checked before sending. These tests drive it
+// On 2026-12-04 the decision lost its Accepted default and score ranges are checked before sending.
+// On 2026-12-05 the form gained an optional applied count (apps_total) and errors moved onto the page. These tests drive it
 // the way a student would and capture the requests it makes (mocked, so no
 // record is written anywhere), proving the save/load/delete contract is the
 // same as the audited version: same endpoints, methods, payload shape and
@@ -19,6 +20,7 @@ after(async () => { await browser?.close(); await h?.stop(); });
 const EXPECTED_ROW = {
   gpa: 3.6, grad_year: 2026, gpa_weighted: 4.1, sat: 1250, act: null, class_rank: 40,
   major: 'Biology', extracurriculars: 'Synthetic robotics club\nChoir', sport: null, first_gen: 'yes', essay_rating: '3',
+  apps_total: 3,
 };
 const EXPECTED_COLLEGES = [
   { decision_type: 'RD', school_type: 'University', enrolling: 'yes', scholarship: null, college_name: 'UC Davis', decision: 'Accepted' },
@@ -37,16 +39,21 @@ async function driveForm(p) {
   await p.keyboard.press('Tab'); await p.waitForTimeout(400);
   await p.fill('#f-ecs', 'Synthetic robotics club\nChoir');
   await p.check('#f-first-gen');
+  // Since 2026-12-05: how many colleges they applied to, and per-college
+  // extras live under "Optional details".
+  await p.fill('#f-apps', '3');
   await p.fill('#cn-0', 'UC Davis');
   await p.keyboard.press('Tab'); await p.waitForTimeout(400);
   // Since 2026-12-04 a new row starts with no decision, so it has to be picked.
   await p.selectOption('#cd-0', 'Accepted');
+  await p.click('#cr-0 .college-more summary');
   await p.check('#en-0');
   await p.click('.add-college-btn');
   await p.fill('#cn-1', 'Gavilan');
   await p.keyboard.press('Tab'); await p.waitForTimeout(400);
   await p.selectOption('#cd-1', 'Rejected');
   await p.selectOption('#cat-1', 'EA');
+  await p.click('#cr-1 .college-more summary');
   await p.selectOption('#st-1', 'Community');
   await p.check('#sc-1');
   await p.check('#f-consent');
@@ -83,7 +90,7 @@ test('submit payload, endpoints and storage keys are unchanged', async () => {
   assert.equal(posted.colleges.length, 2);
   posted.colleges.forEach((row, i) => {
     assert.deepEqual(Object.keys(row), ['gpa', 'grad_year', 'gpa_weighted', 'sat', 'act', 'class_rank', 'major', 'extracurriculars', 'sport',
-      'first_gen', 'essay_rating', 'decision_type', 'school_type', 'enrolling', 'scholarship', 'college_name', 'decision', 'session_id']);
+      'first_gen', 'essay_rating', 'decision_type', 'school_type', 'enrolling', 'scholarship', 'apps_total', 'college_name', 'decision', 'session_id']);
     assert.deepEqual(row, { ...EXPECTED_ROW, ...EXPECTED_COLLEGES[i], session_id: SID });
   });
 
@@ -93,6 +100,8 @@ test('submit payload, endpoints and storage keys are unchanged', async () => {
   await p.click('#nav-submit');
   await p.waitForFunction(() => document.getElementById('submit-btn').textContent === 'Update Submission');
   assert.equal(await p.inputValue('#cn-1'), 'Gavilan');
+  assert.equal(await p.inputValue('#f-apps'), '3', 'applied count loads back');
+  assert.equal(await p.textContent('#apps-progress'), '2 of 3 entered. You can submit now and add the rest when decisions arrive.');
   assert.equal(await p.inputValue('#f-ecs'), 'Synthetic robotics club\nChoir', 'saved ECs load back into the form');
   p.once('dialog', d => d.accept());
   await p.click('.delete-btn');
@@ -112,11 +121,21 @@ test('empty-form validation path is unchanged (no request is sent)', async () =>
   await p.route('**/api/submissions', r => { if (r.request().method() === 'POST') posts++; r.continue(); });
   await p.goto(h.baseUrl + '/?page=submit');
   await p.waitForSelector('#cn-0');
-  let alertText = null;
-  p.once('dialog', d => { alertText = d.message(); d.dismiss(); });
+  p.on('dialog', d => { throw new Error('unexpected dialog: ' + d.message()); });
   await p.click('#submit-btn');
-  await p.waitForTimeout(200);
-  assert.equal(alertText, 'Unweighted GPA, weighted GPA, and graduation year are required.');
+  // Since 2026-12-05 errors are on the page: a focused summary linking to each field.
+  await p.waitForSelector('#form-errors:not([hidden])');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'form-errors');
+  const items = await p.$$eval('#form-errors li', l => l.map(x => x.textContent));
+  assert.deepEqual(items, ['Enter your unweighted GPA.', 'Enter your weighted GPA.', 'Add at least one college.',
+    'Check the box to confirm your results will be shown publicly without your name.']);
+  assert.equal(await p.getAttribute('#f-gpa', 'aria-invalid'), 'true');
+  assert.equal(await p.textContent('#f-gpa-err'), 'Enter your unweighted GPA.');
+  assert.match(await p.getAttribute('#f-gpa', 'aria-describedby'), /f-gpa-err/);
+  await p.click('#form-errors a[data-field="f-gpa-w"]');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'f-gpa-w');
+  await p.fill('#f-gpa', '3.5');
+  assert.equal(await p.$('#f-gpa-err'), null, 'fixing a field clears its message');
   assert.equal(posts, 0);
   await ctx.close();
 });
@@ -133,17 +152,21 @@ test('a college row starts with no decision and cannot be sent without one', asy
   await p.fill('#f-gpa-w', '4.1');
   await p.fill('#cn-0', 'UC Davis');
   await p.check('#f-consent');
-  let alertText = null;
-  p.once('dialog', d => { alertText = d.message(); d.dismiss(); });
+  const errors = () => p.$$eval('#form-errors li', l => l.map(x => x.textContent));
   await p.click('#submit-btn');
-  await p.waitForTimeout(200);
-  assert.equal(alertText, 'Choose a decision for UC Davis.');
+  assert.deepEqual(await errors(), ['Choose a decision for UC Davis.']);
+  assert.equal(await p.textContent('#cd-0-err'), 'Choose a decision for UC Davis.');
   await p.fill('#f-sat', '9999');
   await p.selectOption('#cd-0', 'Accepted');
-  p.once('dialog', d => { alertText = d.message(); d.dismiss(); });
   await p.click('#submit-btn');
-  await p.waitForTimeout(200);
-  assert.equal(alertText, 'SAT score must be between 400 and 1600.');
+  assert.deepEqual(await errors(), ['SAT score must be between 400 and 1600.']);
+  await p.fill('#f-sat', '');
+  await p.click('.add-college-btn');
+  await p.fill('#cn-1', 'uc davis');
+  await p.selectOption('#cd-1', 'Rejected');
+  await p.fill('#f-apps', '1');
+  await p.click('#submit-btn');
+  assert.deepEqual(await errors(), ["You've entered 2 colleges, more than the 1 you applied to.", 'uc davis is already on your list. Remove one of them.']);
   assert.equal(posts, 0);
   await ctx.close();
 });
@@ -158,6 +181,42 @@ test('an older entry saved without a decision loads as "Choose a decision", not 
   await p.waitForFunction(() => document.getElementById('submit-btn').textContent === 'Update Submission');
   assert.equal(await p.inputValue('#cn-0'), 'UC Davis');
   assert.equal(await p.inputValue('#cd-0'), '');
+  await ctx.close();
+});
+
+test('college cards: numbered, keyboard suggestions, details summary and progress', async () => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  const p = await ctx.newPage();
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cn-0');
+  await p.click('.add-college-btn');
+  assert.deepEqual(await p.$$eval('.college-num', n => n.map(x => x.textContent)), ['College 1', 'College 2']);
+  assert.equal(await p.$eval('#cd-1', e => e.labels[0].textContent), 'Decision');
+  assert.equal(await p.$eval('#cat-1', e => e.labels[0].textContent), 'Application round');
+  assert.equal(await p.isVisible('#en-0'), false, 'extras start under Optional details');
+  // Arrow Down highlights a suggestion, Enter picks it; the field never loses focus.
+  await p.click('#cn-0');
+  await p.keyboard.type('SJSU');
+  await p.waitForSelector('#sug-0 [role="option"]');
+  assert.equal(await p.getAttribute('#cn-0', 'aria-expanded'), 'true');
+  await p.keyboard.press('ArrowDown');
+  const active = await p.getAttribute('#cn-0', 'aria-activedescendant');
+  assert.equal(await p.getAttribute('#' + active, 'aria-selected'), 'true');
+  await p.keyboard.press('Enter');
+  assert.equal(await p.inputValue('#cn-0'), 'San Jose State');
+  assert.equal(await p.getAttribute('#cn-0', 'aria-expanded'), 'false');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'cn-0');
+  // A community college typed by name is marked as one, and the closed section says so.
+  await p.fill('#cn-1', 'Gavilan');
+  await p.keyboard.press('Tab');
+  assert.equal(await p.inputValue('#st-1'), 'Community');
+  assert.equal(await p.textContent('#cr-1 .college-more summary'), 'Optional details: Community college');
+  await p.fill('#f-apps', '9');
+  assert.equal(await p.textContent('#apps-progress'), '2 of 9 entered. You can submit now and add the rest when decisions arrive.');
+  await p.click('#cr-0 .college-row-remove');
+  await p.waitForFunction(() => document.querySelectorAll('.college-row').length === 1);
+  assert.deepEqual(await p.$$eval('.college-num', n => n.map(x => x.textContent)), ['College 1']);
+  assert.equal(await p.textContent('#apps-progress'), '1 of 9 entered. You can submit now and add the rest when decisions arrive.');
   await ctx.close();
 });
 

@@ -499,6 +499,15 @@ small { font-size: .9em; color: var(--text-3); font-weight: 400; }
 .anon-note { font-size: .875rem; color: var(--green-text); margin-bottom: 1.6rem; display: flex; align-items: center; gap: .4rem; }
 .success-msg { background: var(--sunk); color: var(--green-text); border: 1px solid var(--green-text); border-radius: 6px; padding: .6rem .9rem; margin-bottom: 1rem; display: none; }
 .form-group { margin-bottom: 1.1rem; }
+.form-hint { font-size: .8rem; color: var(--text-muted); margin: -.1rem 0 .7rem; }
+.form-errors { border: 2px solid var(--red-text); border-radius: 8px; padding: .9rem 1rem; margin-bottom: 1.4rem; background: var(--surface); }
+.form-errors h2 { font-size: 1.05rem; color: var(--red-text); margin-bottom: .4rem; }
+.form-errors ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .25rem; }
+.form-errors a { color: var(--text); text-decoration: underline; }
+.form-errors:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.field-err { color: var(--red-text); font-size: .85rem; font-weight: 600; margin: .3rem 0 0; }
+.form-check + .field-err { margin: -.9rem 0 1.2rem; }
+.form-group [aria-invalid="true"] { border-color: var(--red-text) !important; }
 .form-group label, .form-label { display: block; font-size: .875rem; font-weight: 600; margin-bottom: .3rem; }
 .req { color: var(--red-text); }
 .form-group input, .form-group select, .form-group textarea { width: 100%; min-height: 2.7rem; padding: .5rem .75rem; border: 1px solid var(--border-2) !important; border-radius: 6px; background: var(--surface); font-size: 1rem !important; }
@@ -512,16 +521,30 @@ small { font-size: .9em; color: var(--text-3); font-weight: 400; }
 .major-wrap { position: relative; }
 .sug-drop { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--surface); border: 1px solid var(--border-2); border-radius: 6px; max-height: 14rem; overflow-y: auto; z-index: 50; box-shadow: var(--shadow); }
 .sug-item { padding: .6rem .75rem; cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; font-size: .9375rem; }
-.sug-item:hover { background: var(--sunk); }
-.sug-rate { color: var(--text-3); font-size: .875rem; }
-.college-row { display: flex; gap: .5rem; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); align-items: center; }
-.college-row-name { flex: 1.5; position: relative; min-width: 0; }
-.college-row-decision { flex: 1.2; min-width: 0; }
-.form-group .college-row-decision select { padding: 0 .35rem !important; font-size: max(16px, .9rem) !important; }
-.form-check, .college-row label { gap: .55rem !important; }
-.college-row label { font-size: .875rem !important; color: var(--text-2) !important; font-weight: 400; margin: 0; min-height: 2rem; display: flex; align-items: center; }
-.college-row-remove { flex: none; width: 2.7rem; height: 2.7rem; border: 1px solid var(--border-2); border-radius: 6px; color: var(--text-3); font-size: 1.1rem; text-align: center; }
+.sug-item:hover, .sug-item[aria-selected="true"] { background: var(--sunk); }
+.sug-item[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--accent); }
+.apps-total { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.form-group .apps-total label { margin: 0; }
+.form-group .apps-total input { width: 6.5rem; }
+.apps-progress { font-size: .9rem; font-weight: 600; color: var(--text-2); margin: .5rem 0 .2rem; }
+.apps-progress:empty { display: none; }
+#college-inputs { display: grid; gap: .8rem; margin: .8rem 0; }
+.college-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .7rem .8rem; padding: .85rem 1rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.college-card-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.college-num { font-size: .95rem; font-weight: 700; margin: 0; }
+.college-row-name { grid-column: 1 / -1; position: relative; min-width: 0; }
+.college-row-decision { min-width: 0; }
+.form-group .college-row-decision select { padding: 0 1.9rem 0 .6rem !important; font-size: max(16px, .9rem) !important; }
+.form-check { gap: .55rem !important; }
+.college-row label { font-size: .875rem; font-weight: 600; color: var(--text-2); }
+.college-row-remove { min-height: 2.2rem; padding: 0 .75rem; border: 1px solid var(--border-2); border-radius: 6px; color: var(--text-3); font-size: .85rem; font-weight: 600; }
 .college-row-remove:hover { border-color: var(--red-text); color: var(--red-text); }
+.college-more { grid-column: 1 / -1; }
+.college-more summary { cursor: pointer; font-size: .875rem; font-weight: 600; color: var(--text-2); padding: .3rem 0; }
+.college-more-hint { font-weight: 400; color: var(--text-3); }
+.college-more-in { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; padding-top: .5rem; }
+.form-group .college-more-in select { width: auto; min-width: 12rem; }
+.college-row .college-check { display: flex; align-items: center; gap: .45rem; margin: 0; min-height: 2.2rem; font-weight: 400; cursor: pointer; }
 .add-college-btn { width: 100%; min-height: 2.8rem; border: 1px dashed var(--border-2); border-radius: 6px; font-weight: 600; text-align: center; color: var(--text-2); margin-bottom: .4rem; }
 .add-college-btn:hover { background: var(--sunk); }
 #college-inputs select { min-width: 0 !important; max-width: 100%; flex-shrink: 1 !important; }
@@ -680,11 +703,13 @@ footer strong, footer a { color: var(--text); }
   .form-wrap { padding: 1.8rem 1rem 3rem; }
   .form-row { grid-template-columns: 1fr; gap: 0; }
   .form-row-3 { grid-template-columns: 1fr 1fr 1fr; gap: .6rem; }
-  .college-row-name { flex: 1 1 calc(100% - 3.4rem); order: 0; }
-  .college-row-remove { order: 1; }
-  .college-row-decision { flex: 1 1 40%; order: 2; }
-  .college-row > div:last-child { order: 3; min-width: 0; margin-left: 0 !important; }
-  .college-row > div:last-child select { flex: 1 1 8rem !important; width: 0 !important; }
+  .college-row { padding: .75rem .8rem .85rem; }
+  .form-group .college-more-in select { width: 100%; min-width: 0; }
+  .college-row-remove, .college-more summary, .college-row .college-check { min-height: 44px; }
+}
+/* Decision and round each get the full width on small phones, so neither is cut off. */
+@media (max-width: 480px) {
+  .college-row { grid-template-columns: minmax(0, 1fr); }
   /* Dialogs and mark details rise from the bottom, within thumb reach. */
   .modal-overlay { align-items: flex-end; padding: 0; }
   .modal { max-width: none; border-radius: 16px 16px 0 0; padding: 1.3rem 1rem calc(1.3rem + env(safe-area-inset-bottom)); max-height: 88dvh; animation: sheetIn .3s var(--ease-sheet); }

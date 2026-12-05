@@ -362,6 +362,34 @@ describe('existing data is preserved', () => {
   });
 });
 
+describe('colleges applied to (apps_total, 2026-12-05)', () => {
+  const rowOf = sid => new Promise((resolve, reject) => app._db.get(
+    'SELECT * FROM submissions WHERE session_id = ?', [sid], (err, r) => err ? reject(err) : resolve(r)));
+  test('is stored, returned in both feeds, and kept in range', async () => {
+    await request(app).post('/api/submissions').send({
+      session_id: 'apps', colleges: [{ college_name: 'A', decision: 'Accepted', apps_total: 9 }],
+    });
+    expect((await rowOf('apps')).apps_total).toBe(9);
+    expect((await request(app).get('/api/submissions/apps')).body[0].apps_total).toBe(9);
+    expect((await request(app).get('/api/submissions')).body[0].apps_total).toBe(9);
+    await request(app).post('/api/submissions').send({
+      session_id: 'apps', colleges: [{ college_name: 'A', decision: 'Accepted', apps_total: 999 }],
+    });
+    expect((await rowOf('apps')).apps_total).toBeNull();
+  });
+  test('an older page that does not send it keeps the saved number', async () => {
+    await request(app).post('/api/submissions').send({
+      session_id: 'apps2', colleges: [{ college_name: 'A', decision: 'Accepted', apps_total: 6 }],
+    });
+    await request(app).post('/api/submissions').send({
+      session_id: 'apps2', colleges: [{ college_name: 'A', decision: 'Rejected' }],
+    });
+    const row = await rowOf('apps2');
+    expect(row.apps_total).toBe(6);
+    expect(row.decision).toBe('Rejected');
+  });
+});
+
 describe('stable feed IDs', () => {
   test('digest is the same after a restart on the same database', async () => {
     const path = require('path'), os = require('os'), fs = require('fs');

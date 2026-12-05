@@ -91,6 +91,7 @@ function createApp(dbPath) {
       "ALTER TABLE submissions ADD COLUMN school_type TEXT",
       "ALTER TABLE submissions ADD COLUMN enrolling TEXT",
       "ALTER TABLE submissions ADD COLUMN scholarship TEXT",
+      "ALTER TABLE submissions ADD COLUMN apps_total INTEGER",
     ].forEach(sql => db.run(sql, err => {
       if (err && !err.message.includes('duplicate column')) console.error(sql, err.message);
     }));
@@ -258,10 +259,12 @@ function createApp(dbPath) {
               INSERT OR REPLACE INTO submissions
                 (session_id, college_name, grad_year, gpa, gpa_weighted, sat, act,
                  class_rank, major, extracurriculars, sport, first_gen, decision,
-                 decision_type, essay_rating, school_type, enrolling, scholarship, updated_at)
+                 decision_type, essay_rating, school_type, enrolling, scholarship, apps_total, updated_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
                 CASE WHEN ? THEN ? ELSE (SELECT extracurriculars FROM submissions WHERE session_id = ? AND college_name = ?) END,
-                ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ?, ?, ?, ?, ?, ?, ?, ?,
+                CASE WHEN ? THEN ? ELSE (SELECT apps_total FROM submissions WHERE session_id = ? AND college_name = ?) END,
+                CURRENT_TIMESTAMP)
             `);
             // Extracurriculars are collected again (restored 2026-10-17) and
             // stored exactly as typed; pages escape them when showing them. A
@@ -270,6 +273,10 @@ function createApp(dbPath) {
             const hasEcs = college && Object.prototype.hasOwnProperty.call(college, 'extracurriculars');
             const ecs = typeof college.extracurriculars === 'string' && college.extracurriculars.trim()
               ? college.extracurriculars.trim() : null;
+            // How many colleges the student applied to (added 2026-12-05), so
+            // "6 of 9 entered" survives an edit. Same rule as extracurriculars:
+            // a client that doesn't send it keeps what was saved.
+            const hasApps = Object.prototype.hasOwnProperty.call(college, 'apps_total');
             stmt.run([
               session_id, college.college_name,
               cleanNum(college.grad_year, 2000, 2100, true),
@@ -283,6 +290,7 @@ function createApp(dbPath) {
               cleanText(college.school_type, 30) || 'University',
               cleanFlag(college.enrolling),
               cleanFlag(college.scholarship),
+              hasApps ? 1 : 0, cleanNum(college.apps_total, 1, 60, true), session_id, college.college_name,
             ], err => {
               if (err) { console.error('Insert error:', err); db.run('ROLLBACK'); return res.status(500).json({ error: err.message }); }
               if (++done === colleges.length) {

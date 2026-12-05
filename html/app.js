@@ -2018,91 +2018,203 @@ function addCollege(name='', decision='', decisionType='RD', schoolType='Univers
   const div = document.createElement('div');
   div.id = `cr-${id}`;
   div.className = 'college-row';
-  div.style.cssText = 'animation:none;opacity:1;flex-wrap:wrap;';
-  setTimeout(() => { div.style.cssText = 'flex-wrap:wrap;'; }, 50);
-  const inputStyle = "padding:9px 12px;border:1px solid var(--border-2);border-radius:6px;font-size:calc(14px * var(--fs));font-family:inherit;color:var(--text);background:var(--surface);outline:none;transition:border-color .15s,box-shadow .15s;";
+  const opt = (v, cur, label) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
+  const box = (key, on, label) => `<label class="college-check"><input type="checkbox" id="${key}-${id}"${on === 'yes' ? ' checked' : ''}> ${label}</label>`;
+  const extras = schoolType !== 'University' || [enrolling, scholarship, sport].includes('yes');
   div.innerHTML = `
+    <div class="college-card-head">
+      <h3 class="college-num"></h3>
+      <button type="button" class="college-row-remove" onclick="removeCollege('cr-${id}')">Remove</button>
+    </div>
     <div class="college-row-name">
-      <input type="text" id="cn-${id}" aria-label="College name" placeholder="College name" value="${name.replace(/"/g,'&quot;')}" autocomplete="off"
-        style="width:100%;${inputStyle}"
-        oninput="showSuggestions('cn-${id}')" onblur="setTimeout(()=>hideSuggestions('cn-${id}'),350)"
-        onfocus="this.style.borderColor='#a8b8d8';this.style.boxShadow='0 0 0 3px rgba(79,114,196,0.08)'">
-      <div class="sug-drop" id="sug-${id}"></div>
+      <label for="cn-${id}">College name</label>
+      <input type="text" id="cn-${id}" value="${escHtml(name)}" autocomplete="off"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug-${id}"
+        oninput="showSuggestions('cn-${id}')" onkeydown="suggestionKey(event)" onblur="setTimeout(()=>hideSuggestions('cn-${id}'),350)">
+      <div class="sug-drop" id="sug-${id}" role="listbox" aria-label="Matching colleges" data-for="cn-${id}"></div>
     </div>
     <div class="college-row-decision">
-      <select id="cd-${id}" aria-label="Decision" style="width:100%;${inputStyle}"
-        onfocus="this.style.borderColor='#a8b8d8';this.style.boxShadow='0 0 0 3px rgba(79,114,196,0.08)'"
-        onblur="this.style.borderColor='var(--border-2)';this.style.boxShadow='none'">
-        <option value="" disabled${decision?'':' selected'}>Choose a decision</option>
-        ${DECISIONS.map(d=>`<option${d===decision?' selected':''}>${d}</option>`).join('')}
+      <label for="cd-${id}">Decision</label>
+      <select id="cd-${id}">
+        <option value="" disabled${decision ? '' : ' selected'}>Choose a decision</option>
+        ${DECISIONS.map(d => `<option${d === decision ? ' selected' : ''}>${d}</option>`).join('')}
       </select>
     </div>
     <div class="college-row-decision">
-      <select id="cat-${id}" aria-label="Application round" style="width:100%;${inputStyle}"
-        onfocus="this.style.borderColor='#a8b8d8';this.style.boxShadow='0 0 0 3px rgba(79,114,196,0.08)'"
-        onblur="this.style.borderColor='var(--border-2)';this.style.boxShadow='none'">
-        <option value="RD"${decisionType==='RD'?' selected':''}>Regular Decision</option>
-        <option value="EA"${decisionType==='EA'?' selected':''}>Early Action</option>
-        <option value="ED"${decisionType==='ED'?' selected':''}>Early Decision</option>
-        <option value="Rolling"${decisionType==='Rolling'?' selected':''}>Rolling</option>
-      </select>
+      <label for="cat-${id}">Application round</label>
+      <select id="cat-${id}">${opt('RD', decisionType, 'Regular Decision')}${opt('EA', decisionType, 'Early Action')}${opt('ED', decisionType, 'Early Decision')}${opt('Rolling', decisionType, 'Rolling')}</select>
     </div>
-    <button type="button" class="college-row-remove" aria-label="Remove this college" onclick="removeCollege('cr-${id}')">×</button>
-    <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:2px;margin-left:2px;">
-      <label for="st-${id}" style="font-size:calc(11px * var(--fs));color:var(--text-3);">School type</label>
-      <select id="st-${id}" style="${inputStyle}padding:4px 10px;font-size:calc(12.5px * var(--fs));width:auto;min-width:170px;flex:0 0 auto;"
-        onfocus="this.style.borderColor='#a8b8d8';this.style.boxShadow='0 0 0 3px rgba(79,114,196,0.08)'"
-        onblur="this.style.borderColor='var(--border-2)';this.style.boxShadow='none'">
-        <option value="University"${schoolType==='University'?' selected':''}>4-year university</option>
-        <option value="Community"${schoolType==='Community'?' selected':''}>Community college</option>
-        <option value="Trade"${schoolType==='Trade'?' selected':''}>Trade / vocational school</option>
-      </select>
-      <label style="font-size:calc(11px * var(--fs));color:var(--text-3);display:flex;align-items:center;gap:4px;cursor:pointer;">
-        <input type="checkbox" id="en-${id}" ${enrolling==='yes'?'checked':''} style="width:11px;height:11px;accent-color:var(--accent);cursor:pointer;margin:0;"> Enrolling here
-      </label>
-      <label style="font-size:calc(11px * var(--fs));color:var(--text-3);display:flex;align-items:center;gap:4px;cursor:pointer;">
-        <input type="checkbox" id="sc-${id}" ${scholarship==='yes'?'checked':''} style="width:11px;height:11px;accent-color:var(--accent);cursor:pointer;margin:0;"> Got scholarship
-      </label>
-      <label style="font-size:calc(11px * var(--fs));color:var(--text-3);display:flex;align-items:center;gap:4px;cursor:pointer;">
-        <input type="checkbox" id="sp-${id}" ${sport==='yes'?'checked':''} style="width:11px;height:11px;accent-color:var(--accent);cursor:pointer;margin:0;"> Sports recruitment
-      </label>
-    </div>`;
+    <details class="college-more"${extras ? ' open' : ''}>
+      <summary>Optional details<span class="college-more-hint"></span></summary>
+      <div class="college-more-in">
+        <label for="st-${id}">School type</label>
+        <select id="st-${id}">${opt('University', schoolType, '4-year university')}${opt('Community', schoolType, 'Community college')}${opt('Trade', schoolType, 'Trade / vocational school')}</select>
+        ${box('en', enrolling, 'Enrolling here')}${box('sc', scholarship, 'Got scholarship')}${box('sp', sport, 'Sports recruitment')}
+      </div>
+    </details>`;
   document.getElementById('college-inputs').appendChild(div);
+  renumberColleges();
 }
 function removeCollege(id) {
   const el = document.getElementById(id);
   el.style.cssText = 'opacity:0;transform:translateX(8px);transition:opacity .15s,transform .15s;';
-  setTimeout(() => el.remove(), 150);
+  setTimeout(() => { el.remove(); renumberColleges(); }, 150);
 }
 function showSuggestions(inputId) {
   const input = document.getElementById(inputId);
   const sug = document.getElementById(inputId.replace('cn-','sug-'));
   const val = input.value.toLowerCase().trim();
-  if (!val) { sug.style.display='none'; return; }
-  const matches = getKnownColleges().filter(c => nameMatches(c, val));
-  if (!matches.length) { sug.style.display='none'; return; }
-  sug.innerHTML = matches.slice(0,7).map(c =>
-    `<div class="sug-item" onmousedown="selectSuggestion('${inputId}','${c.replace(/'/g,"\\'")}');event.preventDefault();">${escHtml(c)}</div>`
+  const matches = val ? getKnownColleges().filter(c => nameMatches(c, val)).slice(0, 7) : [];
+  if (!matches.length) { hideSuggestions(inputId); return; }
+  sug.innerHTML = matches.map((c, i) =>
+    `<div class="sug-item" role="option" id="${sug.id}-${i}" aria-selected="false" data-val="${escHtml(c)}" onmousedown="pickSuggestion(event, this)">${escHtml(c)}</div>`
   ).join('');
   sug.style.display = 'block';
+  input.setAttribute('aria-expanded', 'true');
+  input.removeAttribute('aria-activedescendant');
 }
 function selectSuggestion(inputId, val) { document.getElementById(inputId).value=val; hideSuggestions(inputId); }
-function hideSuggestions(inputId) { const s=document.getElementById(inputId.replace('cn-','sug-')); if(s) s.style.display='none'; }
+function hideSuggestions(inputId) {
+  const s = document.getElementById(inputId.replace('cn-','sug-')), input = document.getElementById(inputId);
+  if (s) s.style.display = 'none';
+  if (input) { input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+}
+// One handler for both autocompletes (colleges and major): a list's data-for
+// names its input. Mouse picks with mousedown so the input doesn't blur first.
+function pickSuggestion(e, opt) {
+  e.preventDefault();
+  const input = document.getElementById(opt.parentNode.dataset.for);
+  input.value = opt.dataset.val;
+  if (input.id === 'f-major') hideMajorSuggestions(); else hideSuggestions(input.id);
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+// Arrow keys move through the open list, Enter picks, Escape closes.
+function suggestionKey(e) {
+  const input = e.target, list = document.getElementById(input.getAttribute('aria-controls'));
+  const opts = list && list.style.display === 'block' ? [...list.querySelectorAll('[role="option"]')] : [];
+  if (!opts.length) return;
+  let i = opts.findIndex(o => o.getAttribute('aria-selected') === 'true');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    i = e.key === 'ArrowDown' ? (i + 1) % opts.length : (i <= 0 ? opts.length - 1 : i - 1);
+    opts.forEach((o, k) => o.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+    input.setAttribute('aria-activedescendant', opts[i].id);
+    opts[i].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && i >= 0) {
+    pickSuggestion(e, opts[i]);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    if (input.id === 'f-major') hideMajorSuggestions(); else hideSuggestions(input.id);
+  }
+}
 
 // ── Major autocomplete ─────────────────────────────────────────────────────
 function showMajorSuggestions() {
   const input = document.getElementById('f-major');
   const sug = document.getElementById('major-sug');
   const val = input.value.toLowerCase().trim();
-  if (!val) { sug.style.display='none'; return; }
-  const matches = ALL_MAJORS.filter(m => m.toLowerCase().includes(val));
-  if (!matches.length) { sug.style.display='none'; return; }
-  sug.innerHTML = matches.slice(0,7).map(m =>
-    `<div class="sug-item" onmousedown="document.getElementById('f-major').value='${m}';hideMajorSuggestions();event.preventDefault();">${m}</div>`
+  const matches = val ? ALL_MAJORS.filter(m => m.toLowerCase().includes(val)).slice(0, 7) : [];
+  if (!matches.length) { hideMajorSuggestions(); return; }
+  sug.innerHTML = matches.map((m, i) =>
+    `<div class="sug-item" role="option" id="major-sug-${i}" aria-selected="false" data-val="${escHtml(m)}" onmousedown="pickSuggestion(event, this)">${escHtml(m)}</div>`
   ).join('');
   sug.style.display = 'block';
+  input.setAttribute('aria-expanded', 'true');
+  input.removeAttribute('aria-activedescendant');
 }
-function hideMajorSuggestions() { document.getElementById('major-sug').style.display='none'; }
+function hideMajorSuggestions() {
+  document.getElementById('major-sug').style.display='none';
+  const input = document.getElementById('f-major');
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+}
+
+// ── College cards: numbers, progress, optional-details summary ────────────
+function renumberColleges() {
+  document.querySelectorAll('#college-inputs .college-row').forEach((row, i) => {
+    row.querySelector('.college-num').textContent = `College ${i + 1}`;
+    row.querySelector('.college-row-remove').setAttribute('aria-label', `Remove college ${i + 1}`);
+    syncCollegeRow(row);
+  });
+  updateAppsProgress();
+}
+// "6 of 9 entered", counting cards with a college name. Saving a partial list
+// is fine; the line says so.
+function updateAppsProgress() {
+  const el = document.getElementById('apps-progress');
+  if (!el) return;
+  const named = [...document.querySelectorAll('#college-inputs .college-row-name input')].filter(i => i.value.trim()).length;
+  const total = parseInt(document.getElementById('f-apps').value);
+  const msg = !(total >= 1 && total <= 60) ? ''
+    : named === total ? `All ${total} entered.`
+    : named > total ? `${named} entered, more than the ${total} you applied to.`
+    : `${named} of ${total} entered. You can submit now and add the rest when decisions arrive.`;
+  if (el.textContent !== msg) el.textContent = msg;
+}
+// What's set under "Optional details", so a closed section still shows it.
+// A community college picked by name is marked as one unless changed by hand.
+function syncCollegeRow(row, changed) {
+  const id = row.id.slice(3), st = document.getElementById(`st-${id}`), name = document.getElementById(`cn-${id}`).value;
+  if (changed && changed.id === `cn-${id}` && !st.dataset.touched && JUCO_RE.test(name)) st.value = 'Community';
+  if (changed && changed.id === `st-${id}`) st.dataset.touched = '1';
+  const parts = [st.value !== 'University' ? st.selectedOptions[0].textContent : '',
+    ...[['en', 'enrolling'], ['sc', 'scholarship'], ['sp', 'recruited']].filter(([k]) => document.getElementById(`${k}-${id}`).checked).map(([, l]) => l)].filter(Boolean);
+  row.querySelector('.college-more-hint').textContent = parts.length ? `: ${parts.join(', ')}` : '';
+}
+
+// ── Form errors: one summary at the top, each message under its field ─────
+function clearFormErrors() {
+  document.querySelectorAll('#page-submit .field-err').forEach(clearFieldError);
+  const box = document.getElementById('form-errors');
+  box.hidden = true; box.innerHTML = '';
+}
+function clearFieldError(p) {
+  const field = document.getElementById(p.id.replace(/-err$/, ''));
+  if (field) {
+    field.removeAttribute('aria-invalid');
+    const rest = (field.getAttribute('aria-describedby') || '').split(' ').filter(t => t && t !== p.id).join(' ');
+    rest ? field.setAttribute('aria-describedby', rest) : field.removeAttribute('aria-describedby');
+  }
+  p.remove();
+}
+function showFormErrors(errs) {
+  clearFormErrors();
+  errs.filter(e => e.id).forEach(({ id, msg }) => {
+    const field = document.getElementById(id);
+    const p = document.createElement('p');
+    p.className = 'field-err'; p.id = id + '-err'; p.textContent = msg;
+    if (field.type === 'checkbox') field.closest('label').after(p);
+    else (field.closest('.college-row-name, .college-row-decision, .apps-total, .form-group') || field.parentNode).appendChild(p);
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), p.id].filter(Boolean).join(' '));
+  });
+  const box = document.getElementById('form-errors');
+  box.innerHTML = `<h2>${errs.length === 1 ? 'Fix this to submit' : `Fix these ${errs.length} things to submit`}</h2><ul>${errs.map(e =>
+    `<li>${e.id ? `<a href="#${e.id}" data-field="${e.id}">${escHtml(e.msg)}</a>` : escHtml(e.msg)}</li>`).join('')}</ul>`;
+  box.hidden = false;
+  box.focus();
+}
+function bindFormUi() {
+  const inputs = document.getElementById('college-inputs');
+  inputs.addEventListener('input', e => { if (e.target.id.startsWith('cn-')) updateAppsProgress(); });
+  inputs.addEventListener('change', e => { const row = e.target.closest('.college-row'); if (row) syncCollegeRow(row, e.target); });
+  // Fixing a field clears its message; the summary stays until the next try.
+  ['input', 'change'].forEach(t => document.getElementById('page-submit').addEventListener(t, e => {
+    const p = e.target.id && document.getElementById(e.target.id + '-err');
+    if (p && e.target.getAttribute('aria-invalid') === 'true') clearFieldError(p);
+  }));
+  document.getElementById('form-errors').addEventListener('click', e => {
+    const a = e.target.closest('[data-field]');
+    if (!a) return;
+    e.preventDefault();
+    const field = document.getElementById(a.dataset.field);
+    const more = field.closest('details');
+    if (more) more.open = true;
+    field.scrollIntoView({ block: 'center', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    field.focus({ preventScroll: true });
+  });
+}
+document.addEventListener('DOMContentLoaded', bindFormUi);
 
 // ── Load existing submission ───────────────────────────────────────────────
 async function loadExistingSubmission() {
@@ -2111,6 +2223,7 @@ async function loadExistingSubmission() {
     const data = await res.json();
     document.getElementById('college-inputs').innerHTML = '';
     collegeCount = 0;
+    clearFormErrors();
     if (data && data.length > 0) {
       const r = data[0];
       document.getElementById('f-gpa').value = r.gpa||'';
@@ -2123,6 +2236,7 @@ async function loadExistingSubmission() {
       document.getElementById('f-first-gen').checked = r.first_gen==='yes';
       document.getElementById('f-year').value = '2026';
       if (r.essay_rating) document.getElementById('f-essay').value = r.essay_rating;
+      document.getElementById('f-apps').value = r.apps_total || '';
       data.forEach(row => addCollege(row.college_name||'', DECISIONS.includes(row.decision) ? row.decision : '', row.decision_type||'RD', row.school_type||'University', row.enrolling||'', row.scholarship||'', row.sport||''));
       document.getElementById('submit-btn').textContent = 'Update Submission';
       document.getElementById('form-title').textContent = 'Edit your Submission';
@@ -2130,7 +2244,7 @@ async function loadExistingSubmission() {
       document.getElementById('anon-badge').style.display = 'none';
       document.getElementById('delete-wrap').style.display = 'block';
     } else {
-      ['f-gpa','f-gpa-w','f-sat','f-act','f-rank','f-major','f-ecs']
+      ['f-gpa','f-gpa-w','f-sat','f-act','f-rank','f-major','f-ecs','f-apps']
         .forEach(id => document.getElementById(id).value='');
       document.getElementById('f-year').value = '2026';
       document.getElementById('f-first-gen').checked = false;
@@ -2143,6 +2257,7 @@ async function loadExistingSubmission() {
       document.getElementById('delete-wrap').style.display = 'none';
     }
   } catch(e) { addCollege(); }
+  updateAppsProgress();
 }
 
 // ── Submit ─────────────────────────────────────────────────────────────────
@@ -2150,17 +2265,33 @@ async function submitForm() {
   const gpa = parseFloat(document.getElementById('f-gpa').value);
   const gpaW = parseFloat(document.getElementById('f-gpa-w').value)||null;
   const year = parseInt(document.getElementById('f-year').value);
-  if (!gpa||!gpaW||!year) { alert('Unweighted GPA, weighted GPA, and graduation year are required.'); return; }
-  if (!document.getElementById('f-consent').checked) { alert('Please check the box confirming your results will be shown publicly (without your name).'); return; }
-  if (gpa>4) { alert('Unweighted GPA cannot exceed 4.0'); return; }
-  if (gpaW>5) { alert('Weighted GPA cannot exceed 5.0'); return; }
+  const appsRaw = document.getElementById('f-apps').value, apps = parseInt(appsRaw) || null;
   const sat = document.getElementById('f-sat').value, act = document.getElementById('f-act').value;
-  if (sat && !(+sat >= 400 && +sat <= 1600)) { alert('SAT score must be between 400 and 1600.'); return; }
-  if (act && !(+act >= 1 && +act <= 36)) { alert('ACT score must be between 1 and 36.'); return; }
-  for (let i=0; i<collegeCount; i++) {
-    const cn = document.getElementById(`cn-${i}`), cd = document.getElementById(`cd-${i}`);
-    if (cn && cn.value.trim() && !cd.value) { alert(`Choose a decision for ${cn.value.trim()}.`); cd.focus(); return; }
-  }
+  const errs = [], err = (id, msg) => errs.push({ id, msg });
+  if (!gpa) err('f-gpa', 'Enter your unweighted GPA.');
+  else if (gpa>4) err('f-gpa', 'Unweighted GPA cannot be more than 4.0.');
+  if (!gpaW) err('f-gpa-w', 'Enter your weighted GPA.');
+  else if (gpaW>5) err('f-gpa-w', 'Weighted GPA cannot be more than 5.0.');
+  if (!year) err('f-year', 'Choose your graduation year.');
+  if (sat && !(+sat >= 400 && +sat <= 1600)) err('f-sat', 'SAT score must be between 400 and 1600.');
+  if (act && !(+act >= 1 && +act <= 36)) err('f-act', 'ACT score must be between 1 and 36.');
+  const cards = [...document.querySelectorAll('#college-inputs .college-row')].map(r => r.id.slice(3));
+  const named = cards.filter(i => document.getElementById(`cn-${i}`).value.trim());
+  if (appsRaw && !(apps >= 1 && apps <= 60)) err('f-apps', 'Enter a number from 1 to 60.');
+  else if (apps && named.length > apps) err('f-apps', `You've entered ${named.length} colleges, more than the ${apps} you applied to.`);
+  if (!named.length && cards.length) err(`cn-${cards[0]}`, 'Add at least one college.');
+  named.forEach(i => { if (!document.getElementById(`cd-${i}`).value) err(`cd-${i}`, `Choose a decision for ${document.getElementById(`cn-${i}`).value.trim()}.`); });
+  // The server keeps one row per college name, so a repeat would overwrite the first.
+  const seenNames = new Set();
+  named.forEach(i => {
+    const n = document.getElementById(`cn-${i}`).value.trim(), k = n.toLowerCase();
+    if (seenNames.has(k)) err(`cn-${i}`, `${n} is already on your list. Remove one of them.`);
+    seenNames.add(k);
+  });
+  if (!document.getElementById('f-consent').checked) err('f-consent', 'Check the box to confirm your results will be shown publicly without your name.');
+  if (!cards.length) errs.push({ id: null, msg: 'Add at least one college.' });
+  if (errs.length) { showFormErrors(errs); return; }
+  clearFormErrors();
   const rows = [];
   for (let i=0; i<collegeCount; i++) {
     const cn = document.getElementById(`cn-${i}`), cd = document.getElementById(`cd-${i}`);
@@ -2178,18 +2309,19 @@ async function submitForm() {
       school_type: document.getElementById(`st-${i}`)?.value||'University',
       enrolling: document.getElementById(`en-${i}`)?.checked ? 'yes' : null,
       scholarship: document.getElementById(`sc-${i}`)?.checked ? 'yes' : null,
+      apps_total: apps,
       college_name: cn.value.trim(), decision: cd.value, session_id: SESSION_ID
     });
   }
-  if (!rows.length) { alert('Add at least one college.'); return; }
+
   try {
     const res = await fetch('/api/submissions', {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({session_id: SESSION_ID, colleges: rows})
     });
     const result = await res.json();
-    if (!result.success) { alert('Something went wrong. Try again.'); return; }
-  } catch(e) { alert('Something went wrong. Try again.'); return; }
+    if (!result.success) { showFormErrors([{ id: null, msg: 'Something went wrong saving your results. Try again.' }]); return; }
+  } catch(e) { showFormErrors([{ id: null, msg: 'Something went wrong saving your results. Check your connection and try again.' }]); return; }
   localStorage.setItem('cr_submitted','1');
   updateNav();
   showCelebration(() => showPage('results'));

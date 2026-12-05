@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=d98ca9f3" rel="stylesheet">
+<link href="/app.css?v=9c090468" rel="stylesheet">
 <script src="/boot.js?v=8156a371"></script>
 </head>
 <body>
@@ -255,6 +255,7 @@
       <div class="form-subtitle" id="form-subtitle">Add every school you applied to. Acceptances, rejections, and waitlists all help future Live Oak students.</div>
       <div class="anon-note" id="anon-badge">🔒 No name, email, or login — never stored</div>
       <div class="success-msg" id="success-msg" role="status" aria-live="polite">Saved!</div>
+      <div class="form-errors" id="form-errors" role="alert" tabindex="-1" hidden></div>
 
       <div class="form-row" style="margin-bottom:15px;">
         <div class="form-group" style="margin:0;">
@@ -309,8 +310,9 @@
         <label for="f-major">Intended major</label>
         <div class="major-wrap">
           <input type="text" id="f-major" placeholder="e.g. Computer Science" autocomplete="off"
-            oninput="showMajorSuggestions()" onblur="setTimeout(hideMajorSuggestions,350)">
-          <div class="sug-drop" id="major-sug"></div>
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="major-sug"
+            oninput="showMajorSuggestions()" onkeydown="suggestionKey(event)" onblur="setTimeout(hideMajorSuggestions,350)">
+          <div class="sug-drop" id="major-sug" role="listbox" aria-label="Matching majors" data-for="f-major"></div>
         </div>
       </div>
 
@@ -325,7 +327,12 @@
 
       <div class="form-group">
         <div class="form-label" id="college-decisions-label">College decisions <span class="req">*</span></div>
-        <div style="font-size:calc(12px * var(--fs));color:var(--text-muted);margin:-2px 0 8px;">Include every school you applied to, not just where you got in. Rejections and waitlists matter just as much.</div>
+        <div class="form-hint">Include every school you applied to, not just where you got in. Rejections and waitlists matter just as much.</div>
+        <div class="apps-total">
+          <label for="f-apps">How many colleges did you apply to?</label>
+          <input type="number" inputmode="numeric" id="f-apps" min="1" max="60" placeholder="e.g. 9" oninput="updateAppsProgress()">
+        </div>
+        <p class="apps-progress" id="apps-progress" aria-live="polite"></p>
         <div id="college-inputs" role="group" aria-labelledby="college-decisions-label"></div>
         <button type="button" class="add-college-btn" onclick="addCollege()">+ Add another college</button>
       </div>
@@ -363,7 +370,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=d4621b90"></script>
+<script src="/app.js?v=6b01794d"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">
