@@ -325,7 +325,7 @@ const openTypes = new Set();  // school types unfolded at the simple level
 const openStudents = new Set();
 const DETAIL_NAMES = { 1: 'Simple', 2: 'Detailed', 3: 'Everything' };
 const DETAIL_CAPTIONS = {
-  colleges: { 1: 'Kinds of school. Tap one to open it.', 2: 'Every college, with sorting and filters.', 3: 'Everything, including Compare and saved colleges.' },
+  colleges: { 1: 'Kinds of school. Tap one to open it.', 2: 'Every college, with sorting, filters and Compare.', 3: 'Everything, including saved colleges.' },
   numbers: { 1: 'The main takeaways, in plain words.', 2: 'Every figure.', 3: 'Every figure, with the fine print.' },
   students: { 1: 'Where each student is going.', 2: 'Sort and search every student.', 3: 'Every detail, with filters.' },
 };
@@ -944,6 +944,10 @@ function buildChart(opts) {
     g.pts.push({ r, v, match });
   });
   let cols = [...groups.values()].filter(g => g.n);
+  // Every matching report per college, with or without this metric, so the SAT
+  // (or weighted) chart can say "3 of 13 reports include SAT".
+  const reportsAt = new Map();
+  rows.forEach(r => { if (_dragging || slmMatches(r)) { const k = canonKey(r.college_name); reportsAt.set(k, (reportsAt.get(k) || 0) + 1); } });
   cols.sort((a, b) => (CHART_SORTS[chartSort].fn(a, b)) || a.name.localeCompare(b.name));
   const simple = detail === 1;
   if (savedOnly) cols = cols.filter(g => saved.has(g.key));
@@ -1030,6 +1034,8 @@ function buildChart(opts) {
     shown.forEach(p => { counts[p.r.decision] = (counts[p.r.decision] || 0) + 1; });
     const acc = shown.filter(p => p.r.decision === 'Accepted'), t = tally(shown.map(p => p.r));
     const summary = DECISION_ORDER.filter(d => counts[d]).map(d => `${counts[d]} ${nounFor(d, counts[d])}`).join(', ');
+    const all = g.kind === 'type' ? 0 : reportsAt.get(g.key) || 0;
+    const sub = all > shown.length ? `${shown.length} of ${all} reports include ${m.label === 'SAT' ? 'SAT' : 'a ' + m.label}` : '';
 
     let s = '<g aria-hidden="true">';
     if (you) s += `<rect class="c-band" x="${x(you.v - you.range).toFixed(1)}" y="0" width="${Math.max(2, x(you.v + you.range) - x(you.v - you.range)).toFixed(1)}" height="${H}"/>`;
@@ -1055,7 +1061,7 @@ function buildChart(opts) {
     const type = g.kind === 'type';
     html += `<div class="c-row${type ? ' is-type' : ''}${g.open ? ' is-open' : ''}${g.kid ? ' is-kid' : ''}" data-key="${escHtml(g.key)}" data-kind="${type ? 'type' : 'college'}">
       ${type ? `<span class="c-star c-caret" aria-hidden="true"><svg><use href="#i-caret"/></svg></span>` : ''}<button type="button" class="c-star"${type ? ' hidden' : ''} data-save="${escHtml(g.key)}" tabindex="-1" aria-pressed="${saved.has(g.key)}" aria-label="Save ${escHtml(g.name)}"><svg aria-hidden="true"><use href="#i-star"/></svg></button>
-      <button type="button" class="c-name" data-col="${i}" data-focus-key="col:${escHtml(g.key)}" tabindex="${i === roving ? 0 : -1}" ${type ? `aria-expanded="${g.open}"` : ''} aria-label="${escHtml(g.name)}, ${shown.length} answer${shown.length !== 1 ? 's' : ''}: ${summary}. ${type ? (g.open ? 'Hide colleges' : 'Show colleges') : 'Open details'}"><span>${escHtml(g.name)}</span></button>
+      <button type="button" class="c-name" data-col="${i}" data-focus-key="col:${escHtml(g.key)}" tabindex="${i === roving ? 0 : -1}" ${type ? `aria-expanded="${g.open}"` : ''} aria-label="${escHtml(g.name)}, ${shown.length} answer${shown.length !== 1 ? 's' : ''}: ${summary}. ${sub ? sub + '. ' : ''}${type ? (g.open ? 'Hide colleges' : 'Show colleges') : 'Open details'}"><span>${escHtml(g.name)}</span>${type ? '' : '<svg class="c-go" aria-hidden="true"><use href="#i-caret"/></svg>'}${sub ? `<small class="c-sub">${sub}</small>` : ''}</button>
       <div class="c-plot"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${escHtml(g.name)} decisions">${s}</svg></div>
       <div class="c-count" aria-hidden="true">${t.n ? `<b>${t.yes}</b> of ${t.n}` : '–'}</div>
     </div>`;
@@ -1360,7 +1366,8 @@ function openCollegeDetail(name, opts) {
   }).join('');
   document.getElementById('college-modal-content').innerHTML = `
     <h2 id="college-modal-title" tabindex="-1">${escHtml(shownName)}</h2>
-    <p class="modal-lead">${t.n ? `<b>${admitted(t.yes, t.n)}</b> admitted among decided reports` : 'No final decisions yet'}${openText(t) ? `, plus ${openText(t)}` : ''}.${escHtml(scopeText())}</p>
+    <p class="modal-lead"><b>${total} report${total !== 1 ? 's' : ''}</b>${[...DECISION_ORDER.map(d => [d, rows.filter(r => r.decision === d).length]).filter(x => x[1]).map(([d, n]) => ` · ${n} ${d.toLowerCase()}`), t.missing ? ` · ${t.missing} with no decision` : ''].join('')}</p>
+    <p class="modal-rate">${t.n ? `${admitted(t.yes, t.n)} admitted among final decisions` : 'No final decisions yet'}.${escHtml(scopeText())}</p>
     <div class="modal-acts"><button type="button" class="btn-quiet btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button><button type="button" class="btn-quiet" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`}</button></div>
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} Live Oak report${total !== 1 ? 's' : ''}. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
@@ -2708,11 +2715,17 @@ function bindChartInteractions(chartMain) {
       const row = l.closest('.c-row');
       return row.dataset.kind === 'type' ? toggleType(row.dataset.key) : openCollegeDetail(_chartCols[+l.dataset.col]);
     }
+    // A tap on or near a mark shows that decision; anywhere else on a row
+    // opens the college (or a kind of school), like its name does. A tap
+    // while a decision's details are showing only closes them.
     const svg = e.target.closest('.c-plot svg');
-    if (!svg) return;
-    const d = dotOf(e.target) || nearestDot(svg, e, 24);
-    if (d) showDot(d, true, { x: e.clientX, y: e.clientY });
-    else if (_tooltipDot) unpinDot();
+    if (svg) {
+      const d = dotOf(e.target) || nearestDot(svg, e, 24);
+      if (d) return showDot(d, true, { x: e.clientX, y: e.clientY });
+      if (_tooltipDot) return unpinDot();
+    }
+    const btn = e.target.closest('.c-row:not(.c-axis)')?.querySelector('.c-name[data-col]');
+    if (btn && !String(window.getSelection && window.getSelection()).trim()) btn.click();
   });
   chartMain.addEventListener('focusin', e => {
     const d = dotOf(e.target);

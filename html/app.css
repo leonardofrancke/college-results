@@ -190,7 +190,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: 64px; background: var(-
 [data-detail="1"] :is(#chart-scope, .filters-in, .aside, .chart-tools > :not(#legend):not(.seg), .chart-tools-end, .chart-table-wrap, .chart-note, #stats-inline, #stats-scope-note, .stu-flags, .stu-tools [for="stu-college"], .e-head),
 html:not([data-detail="1"]) :is(.lede, #facts),
 #page-results:not([data-view="colleges"]) .lede,
-html:not([data-detail="3"]) :is(#saved-filter, #compare-open, .slm-l3, .stu-flags, .btn-save, .chart-table-wrap) { display: none !important; }
+html:not([data-detail="3"]) :is(#saved-filter, .slm-l3, .stu-flags, .btn-save) { display: none !important; }
 [data-detail="1"] .layout { grid-template-columns: minmax(0, 1fr); max-width: 72rem; }
 [data-detail="1"] .top { max-width: 72rem; }
 [data-detail="1"] .filters { display: contents; }
@@ -318,6 +318,12 @@ html[data-detail="1"] .c-star:not(.c-caret) { visibility: hidden; }
 .c-row:focus-within .c-star svg, .c-row:hover .c-star svg { opacity: 1; }
 @media (hover: none) { .c-star svg { opacity: .75; } }
 .c-name { display: flex; align-items: center; padding: .3rem 1rem .3rem 0; font-size: .95rem; font-weight: 650; line-height: 1.2; min-width: 0; }
+.c-name { flex-wrap: wrap; gap: 0 .4rem; text-align: left; }
+.c-name > span { flex: 1 1 0; min-width: 0; }
+.c-go { flex: none; width: .8rem; height: .8rem; color: var(--text-3); }
+.c-sub { flex-basis: 100%; font-size: .78rem; font-weight: 500; color: var(--text-3); margin-top: .1rem; }
+.c-row:not(.c-axis) { cursor: pointer; }
+.modal-rate { margin: -.4rem 0 .8rem; color: var(--text-2); }
 .c-name span { overflow-wrap: anywhere; text-decoration: underline transparent; text-underline-offset: .2em; transition: text-decoration-color .15s ease; }
 .c-name:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .c-plot { min-width: 0; }

@@ -1029,3 +1029,55 @@ describe('first screen (Dec 4 audit follow-up)', () => {
     });
   }
 });
+
+describe('college rows and details (Dec 4 audit follow-up #2)', () => {
+  test('a tap anywhere on a row opens the college; a tap on a mark shows that decision', async () => {
+    const p = await page({ detail: '2', viewport: { width: 375, height: 812 } });
+    const row = p.locator('#chart-main .c-row[data-kind="college"]').first();
+    const name = await row.locator('.c-name > span').textContent();
+    assert.equal(await row.locator('.c-go').count(), 1, 'a visible cue that the row opens');
+    await row.locator('.c-count').click();
+    await p.waitForSelector('#college-modal[open], #college-modal:not([hidden])');
+    assert.equal(await p.textContent('#college-modal-title'), name);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(300);
+    const dot = row.locator('.chart-dot').first();
+    await dot.click();
+    assert.ok(await p.isVisible('#dot-tooltip'), 'a mark still shows its own details');
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+
+  test('details lead with how many reports and what they said', async () => {
+    const p = await page({ detail: '2' });
+    const names = await p.$$eval('#chart-main .c-row[data-kind="college"] .c-name > span', n => n.map(x => x.textContent));
+    await p.click('#chart-main .c-row[data-kind="college"] .c-name');
+    const lead = await p.textContent('#college-modal-content .modal-lead');
+    assert.match(lead, /^\d+ reports? · \d+ (accepted|waitlisted|rejected|pending)/, lead);
+    const n = +lead.match(/^(\d+)/)[1];
+    const parts = [...lead.matchAll(/· (\d+) /g)].reduce((s, m) => s + +m[1], 0);
+    assert.equal(parts, n, 'the parts add up to the reports');
+    assert.match(await p.textContent('#college-modal-content .modal-rate'), /admitted among final decisions|No final decisions yet/);
+    assert.ok(names.length);
+    await p.context().close();
+  });
+
+  test('the SAT chart says how many reports at a college include an SAT', async () => {
+    const p = await page({ detail: '2', path: '/?chart=sat' });
+    const subs = await p.$$eval('#chart-main .c-sub', n => n.map(x => x.textContent));
+    assert.ok(subs.length, 'some colleges have reports without an SAT');
+    subs.forEach(s => { const [, a, b] = s.match(/^(\d+) of (\d+) reports include SAT$/); assert.ok(+a < +b, s); });
+    await p.context().close();
+  });
+
+  test('Compare and the table are in Detailed, not in Simple', async () => {
+    const p = await page({ detail: '2' });
+    assert.ok(await p.isVisible('#compare-open'));
+    assert.ok(await p.isVisible('.chart-table-wrap summary'));
+    assert.equal(await p.textContent('.chart-table-wrap summary'), 'View as a table');
+    await p.click('[data-detail-set="1"]');
+    assert.equal(await p.isVisible('#compare-open'), false);
+    assert.equal(await p.isVisible('.chart-table-wrap summary'), false);
+    await p.context().close();
+  });
+});
