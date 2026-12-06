@@ -301,15 +301,16 @@ describe('one view, with every tool (detail levels removed, Dec 2026)', () => {
     await p.context().close();
   });
 
-  test('Statistics leads with plain-words facts that agree with the figures below', async () => {
+  test('Statistics answers each question in plain words, once, above its figures', async () => {
     const p = await page();
     await p.click('.nav-link[data-view="numbers"]');
-    assert.ok(await p.isVisible('#facts'));
+    assert.ok(await p.isVisible('#summary'));
     assert.ok(await p.isVisible('#stats-inline'));
-    const t = await p.textContent('#facts');
-    const yes = t.match(/Four-year colleges said yes (\d+) of (\d+) times/);
-    assert.ok(yes, t);
-    assert.match(await p.textContent('#s2'), new RegExp(`^${yes[1]} of ${yes[2]}$`));
+    assert.match(await p.textContent('#s2'), /^\d+ of \d+$/);
+    const leads = await p.$$eval('.stat-lead', n => n.map(x => x.textContent));
+    assert.ok(leads.some(t => /going to .* staying in California\./.test(t)), leads.join(' | '));
+    assert.equal(new Set(leads).size, leads.length, 'no lead repeats');
+    assert.equal(await p.$('#facts'), null, 'the separate "In short" block is gone');
     assert.match(await p.textContent('.stats-close'), /Don't let one data point talk you out of applying somewhere you're excited about\./);
     await p.context().close();
   });
@@ -960,7 +961,7 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
     assert.match(await line.textContent(), /\d+ students? who applied to a top-20 college · shared voluntarily/);
     const n = +(await line.textContent()).match(/(\d+) student/)[1];
     assert.equal(/Too few reports to draw a conclusion/.test(await line.textContent()), n < 5);
-    assert.match(await p.textContent('#lede'), /Class of 2026, shared voluntarily/);
+    assert.match(await p.textContent('#lede'), /^Where Live Oak students applied .* shared voluntarily by \d+ students? .*not anyone's odds/);
     assert.deepEqual(p.errors, []);
     await p.context().close();
   });
@@ -1228,6 +1229,31 @@ describe('design system pass (Dec 2026)', () => {
     await p.keyboard.press('Escape');
     assert.equal(await p.isVisible('#dot-tooltip'), false, 'Escape dismisses it');
     assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+});
+
+describe('redesign 2026-12: decision sheet and display names', () => {
+  test('every student shows the four outcomes in the same order; empty ones fold on phones', async () => {
+    const wide = await page({ path: '/?view=students' });
+    const orders = await wide.$$eval('.entry-card', cards => cards.map(c => [...c.querySelectorAll('.e-grp')].slice(0, 4).map(g => g.dataset.d).join()));
+    assert.ok(orders.length && orders.every(o => o === 'Accepted,Waitlisted,Rejected,Pending'), orders.join(' | '));
+    assert.ok(await wide.isVisible('.e-head-decs'), 'outcome columns are labelled once on wide screens');
+    await wide.context().close();
+    const narrow = await page({ path: '/?view=students', viewport: { width: 390, height: 844 } });
+    assert.equal(await narrow.isVisible('.e-head'), false);
+    const shownEmpty = await narrow.$$eval('.e-grp.is-empty', g => g.filter(x => getComputedStyle(x).display !== 'none').length);
+    assert.equal(shownEmpty, 0, 'empty outcomes are hidden on a phone');
+    assert.ok(await narrow.$$eval('.e-grp:not(.is-empty) .e-gh', h => h.length && h.every(x => x.offsetParent !== null)), 'each group says its outcome on a phone');
+    await narrow.context().close();
+  });
+
+  test('a merged college is shown by its full known name, not an abbreviation or misspelling', async () => {
+    const p = await page();
+    const names = await p.$$eval('#chart-main .c-name[data-col]', n => n.map(x => x.textContent.trim()));
+    assert.ok(names.includes('Cal State Monterey Bay'), names.join(' | '));
+    assert.ok(names.includes('Gavilan College'), names.join(' | '));
+    assert.ok(!names.includes('CSUMB') && !names.includes('Gavillan'));
     await p.context().close();
   });
 });

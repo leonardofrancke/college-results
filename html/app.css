@@ -255,20 +255,18 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .you-panel button span { color: var(--text-3); font-weight: 400; }
 @media (hover: hover) and (pointer: fine) { .you-panel button:hover { background: var(--sunk); } }
 
-/* ── At a glance (Statistics) ── */
-.page-meta { font-size: var(--t-sm); color: var(--text-3); margin-top: .15rem; }
-.summary { margin-top: .6rem; font-size: var(--t-base); color: var(--text-2); max-width: 70ch; text-wrap: pretty; }
-.summary b { color: var(--text); font-weight: 600; }
-.summary .few { display: block; color: var(--text); margin-bottom: .2rem; }
-.field-marks { display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; margin-top: 1rem; }
-.field-marks svg { width: 11px; height: 11px; overflow: visible; transition: opacity .28s ease; }
-.field-marks svg > * { stroke: none; }
-.field-marks .d-Pending { stroke: var(--pnd-line); stroke-width: 1.5; }
-.field-marks svg.off { opacity: .16; }
-.field-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-top: .6rem; font-size: var(--t-sm); color: var(--text-3); }
-.field-key span { display: inline-flex; align-items: baseline; gap: .3rem; }
-.field-key b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.about-cta { margin-top: 1.25rem; }
+/* ── At a glance (top of Statistics) ── */
+.about { display: grid; gap: .6rem; margin-bottom: 2.5rem; }
+.page-meta { font-size: var(--t-sm); color: var(--text-3); }
+.summary { font-family: var(--font-display); font-size: var(--t-xl); line-height: 1.35; color: var(--text); max-width: 46ch; text-wrap: pretty; letter-spacing: -.005em; }
+.summary b { font-weight: 600; font-variant-numeric: lining-nums; }
+.summary .few { display: block; font-family: var(--font-ui); font-size: var(--t-base); margin-bottom: .2rem; }
+.field-key { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; font-size: var(--t-sm); color: var(--text-3); }
+.field-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.field-key .d-icon { transform: none; }
+.field-key b { color: var(--text); font-weight: 600; }
+.about .scope-note { margin-top: .2rem; }
+.about-cta { margin-top: .5rem; }
 .no-cta .about-cta { display: none; }
 
 /* ── Chart ── */
@@ -294,7 +292,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 @keyframes pulse { to { opacity: .45; } }
 @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } }
 .switched [data-in] { animation: viewIn .2s var(--ease-out); }
-.c-row { display: grid; grid-template-columns: 1.7rem minmax(7rem, 13rem) minmax(0, 1fr) 7.25rem; align-items: stretch; border-bottom: 1px solid var(--line); background: var(--surface); }
+.c-row { display: grid; grid-template-columns: 1.7rem minmax(8rem, 15rem) minmax(0, 1fr) 7.25rem; align-items: stretch; border-bottom: 1px solid var(--line); background: var(--surface); }
 .c-axis { position: sticky; top: var(--nav-h); z-index: 20; border-bottom: 1px solid var(--line-2); min-height: 2.4rem; font-size: var(--t-sm); color: var(--text-3); }
 .c-axis.has-you { min-height: 3.6rem; }
 .c-axis .c-plot { position: relative; }
@@ -324,6 +322,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .c-sub { flex-basis: 100%; font-size: var(--t-xs); font-weight: 400; color: var(--text-3); margin-top: .1rem; }
 .c-row:not(.c-axis) { cursor: pointer; }
 .modal-rate { margin: -.4rem 0 .8rem; color: var(--text-2); }
+.c-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .c-name span { overflow-wrap: break-word; text-decoration: underline transparent; text-underline-offset: .2em; transition: text-decoration-color .15s ease; }
 .c-name:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
 .c-plot { min-width: 0; }
@@ -402,26 +401,15 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .tip-ecs { white-space: pre-line; color: var(--text-2); }
 
 /* ── Statistics ── */
-#facts { margin-bottom: 2.25rem; }
-.facts-h { font-size: var(--t-sm); font-weight: 600; color: var(--text-3); margin-bottom: 1rem; }
-#facts-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2rem 3rem; }
-.fact h3 { font-family: var(--font-display); font-size: var(--t-xl); line-height: 1.2; letter-spacing: -.005em; font-weight: 400; margin-bottom: .8rem; text-wrap: balance; }
-.fact p { font-size: var(--t-md); color: var(--text-3); margin-top: .5rem; }
-.unit { display: flex; flex-wrap: wrap; gap: 4px; }
-.unit i { width: 12px; height: 12px; border-radius: 50%; background: var(--bar); }
-.unit i.off { background: none; box-shadow: inset 0 0 0 1.5px var(--border-2); }
-.unit .d-icon { width: 13px; height: 13px; transform: none; }
-.unit-rows { display: grid; gap: .55rem; }
-.unit-row { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 2rem; gap: 0 .8rem; align-items: center; font-size: var(--t-md); }
-.unit-row b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 #stats-inline { display: grid; gap: 2.25rem; }
-.stat-q { font-size: var(--t-lg); font-weight: 600; padding-bottom: .6rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line-2); }
+.stat-q { font-size: var(--t-sm); font-weight: 600; color: var(--text-3); padding-bottom: .55rem; margin-bottom: .9rem; border-bottom: 1px solid var(--line-2); }
+.stat-lead { font-family: var(--font-display); font-size: var(--t-xl); line-height: 1.3; letter-spacing: -.005em; max-width: 40ch; margin: -.1rem 0 1.25rem; text-wrap: balance; }
 .stat-panel { columns: 21rem 2; column-gap: 3rem; }
 .stat-block { break-inside: avoid; margin-bottom: 1.75rem; }
 .stat-block h4 { margin-bottom: .5rem; }
 .stat-block h4 + .scope-note { margin: -.2rem 0 .6rem; }
 .stat-thin { margin: -.4rem 0 1rem; }
-.bar-row { display: grid; grid-template-columns: 8.5rem minmax(3rem, 1fr) minmax(6rem, auto); align-items: center; gap: 0 .8rem; padding: .25rem 0; font-size: var(--t-md); }
+.bar-row { display: grid; grid-template-columns: 10.5rem minmax(3rem, 1fr) minmax(6rem, auto); align-items: center; gap: 0 .8rem; padding: .25rem 0; font-size: var(--t-md); }
 .bar-label { color: var(--text-2); overflow-wrap: break-word; line-height: 1.25; }
 .bar-label button, .pair-row button, .e-col { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: .2em; font-weight: inherit; overflow-wrap: break-word; }
 .bar-label button, .pair-row button { min-height: 1.6rem; }
@@ -436,45 +424,59 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .pair-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 7.6rem; gap: 0 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); font-size: var(--t-md); }
 .pair-row span:last-child { text-align: right; color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) { .bar-label button:hover, .pair-row button:hover, .e-col:hover { text-decoration-color: currentColor; color: var(--accent); } }
-.stats-close { margin-top: 2.25rem; padding: 1.1rem 1.25rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--r) var(--r) 0; font-size: var(--t-md); color: var(--text-2); display: grid; gap: .5rem; max-width: 70ch; }
-.stats-close-key { font-family: var(--font-display); font-size: var(--t-lg); color: var(--text); line-height: 1.35; }
+.stats-close { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line-2); font-size: var(--t-md); color: var(--text-2); display: grid; gap: .6rem; max-width: 62ch; }
+.stats-close-key { font-family: var(--font-display); font-size: var(--t-xl); color: var(--text); line-height: 1.3; text-wrap: balance; }
 
 /* ── Students ── */
 .stu-tools select { max-width: 14rem; }
 #stu-find { flex: 1 1 12rem; }
 .stu-flags { display: flex; flex-wrap: wrap; gap: .4rem; padding: .85rem 0 .4rem; }
-.e-head, .entry-card { display: grid; grid-template-columns: 3.4rem 4.9rem 3.6rem 11rem minmax(0, 1fr); gap: .2rem 1rem; }
-.e-head { border-bottom: 1px solid var(--line-2); font-size: var(--t-sm); color: var(--text-3); margin-top: .5rem; }
-.e-head button { min-height: 2.25rem; font-weight: 500; white-space: nowrap; width: fit-content; }
+/* A decision sheet. Wide: one row per student, the numbers that describe them
+   on the left and four outcome columns that sit in the same place for everyone,
+   so a rejection gets the same room as an acceptance and students can be read
+   down a column. Narrow (by the list's own width, so large text counts): each
+   student is a card and empty outcomes fold away. */
+.e-head, .entry-card { display: grid; grid-template-columns: 3.6rem 4.3rem 3.6rem 8.75rem minmax(0, 1fr); gap: .2rem 1rem; }
+.e-groups, .e-head-decs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem 1.25rem; }
+.e-groups { padding-left: .1rem; }
+.e-head { position: sticky; top: var(--nav-h); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line-2); font-size: var(--t-sm); color: var(--text-3); margin-top: .75rem; align-items: end; }
+.e-head button { min-height: 2.5rem; font-weight: 500; white-space: nowrap; width: fit-content; }
 .e-head button::after { content: ''; display: inline-block; margin-left: .35rem; border: 4px solid transparent; border-top-color: var(--border-2); transform: translateY(2px); opacity: .5; }
 .e-head button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 .e-head button[aria-pressed="true"]::after { opacity: 1; border-top-color: var(--accent); }
 .e-head button[data-dir="asc"]::after { border-top-color: transparent; border-bottom-color: var(--accent); transform: translateY(-2px); }
-.entry-card { align-items: baseline; padding: .85rem 0; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
-.e-num { font-size: var(--t-md); color: var(--text-2); }
-.e-num b { font-size: var(--t-lg); color: var(--text); font-weight: 600; }
+.e-head-decs span { display: flex; align-items: center; gap: .4rem; min-height: 2.5rem; font-weight: 500; color: var(--text-2); box-shadow: inset 0 -2px 0 var(--rule, var(--line-2)); margin-bottom: -1px; }
+.e-head-decs span:nth-child(1) { --rule: var(--acc); }
+.e-head-decs span:nth-child(2) { --rule: var(--wl); }
+.e-head-decs span:nth-child(3) { --rule: var(--rej); }
+.e-head-decs span:nth-child(4) { --rule: var(--pnd-line); }
+.e-head-decs .d-icon { transform: none; }
+.entry-card { align-items: start; padding: 1.1rem 0 1.2rem; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
+.e-num { font-size: var(--t-base); color: var(--text-2); line-height: 1.6rem; }
+.e-num.e-gpa b { font-family: var(--font-display); font-size: var(--t-xl); line-height: 1.6rem; font-weight: 400; color: var(--text); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em; }
 .e-num i, .e-major i { font-style: normal; color: var(--text-muted); }
-.e-l { display: none; font-size: var(--t-xs); color: var(--text-3); }
+.e-l { display: none; font-size: var(--t-xs); color: var(--text-3); font-variant-numeric: normal; }
 .e-num.is-sorted, .e-num.is-sorted b, .e-sortval b { color: var(--accent); }
-.e-sortval { font-size: var(--t-md); color: var(--text-2); margin-bottom: .25rem; }
-.e-major { font-size: var(--t-md); }
-.e-bits { display: flex; flex-wrap: wrap; gap: 0 .7rem; font-size: var(--t-sm); color: var(--text-3); }
-.e-going { font-size: var(--t-md); color: var(--text-2); margin-bottom: .35rem; }
-.e-going b { color: var(--text); font-weight: 600; }
-.e-groups { display: grid; gap: .3rem; }
-.e-grp { display: grid; grid-template-columns: 8.25rem minmax(0, 1fr); gap: 0 .75rem; align-items: baseline; }
-.e-gh { display: inline-flex; align-items: baseline; gap: .4rem; font-size: var(--t-sm); font-weight: 500; color: var(--text-2); white-space: nowrap; }
-.e-gh .d-icon { align-self: center; transform: none; }
-.e-gh .n { margin-left: .1rem; }
-.entry-decisions { list-style: none; display: flex; flex-wrap: wrap; gap: .15rem 1.1rem; font-size: var(--t-md); }
-.entry-decisions li { display: inline; }
-/* Short names ("UCLA") still make a 24px target (WCAG 2.5.8). */
-.entry-decisions .e-col { padding-block: .2em; }
-.entry-decisions small { color: var(--text-3); }
+.e-sortval { font-size: var(--t-md); color: var(--text-2); margin-bottom: .15rem; }
+.e-major { font-size: var(--t-md); line-height: 1.6rem; }
+.e-major-v { color: var(--text); }
+.e-bits { display: flex; flex-wrap: wrap; gap: 0 .75rem; font-size: var(--t-sm); line-height: 1.4; color: var(--text-3); }
+.e-gh { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--t-sm); font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.e-gh .d-icon { transform: none; }
+.e-gh .n { margin-left: 0; font-weight: 500; }
+/* Wide: the column heading names the outcome once, for every row. */
+.e-groups .e-gh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.e-none { color: var(--line-2); font-size: var(--t-base); line-height: 1.6rem; }
+.entry-decisions { list-style: none; display: grid; gap: .4rem; font-size: var(--t-base); line-height: 1.3; }
+.entry-decisions li { min-width: 0; }
+.entry-decisions small { display: flex; flex-wrap: wrap; gap: 0 .4rem; margin-top: .05rem; line-height: 1.35; font-size: var(--t-sm); color: var(--text-3); }
+.e-going { font-weight: 600; color: var(--green-text); }
+/* A name reads as a name first; the faint rule says it opens. 24px+ target. */
+.e-col { text-align: left; color: var(--text); padding-block: .1rem; text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: .22em; }
 .is-going .e-col { font-weight: 600; }
-.entry-ecs { margin-top: .3rem; font-size: var(--t-md); color: var(--text-2); }
+.entry-ecs { grid-column: 1 / -1; margin-top: .8rem; font-size: var(--t-md); color: var(--text-2); }
 .entry-ecs summary { cursor: pointer; color: var(--text-3); width: fit-content; padding: .2rem 0; }
-.entry-ecs p { white-space: pre-line; max-width: 72ch; }
+.entry-ecs p { white-space: pre-line; max-width: 72ch; padding-top: .25rem; }
 #entries-more { margin-top: 1.1rem; }
 .empty-state { text-align: center; padding: 3rem 1rem; }
 .empty-state h3 { font-size: var(--t-lg); margin-bottom: .3rem; }
@@ -630,6 +632,27 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .anon-note svg { width: 1rem; height: 1rem; color: var(--green-text); flex: none; }
 .delete-q { font-size: var(--t-sm); color: var(--text-3); margin-bottom: .5rem; }
 
+/* Many colleges, little scrolling: on wider screens each college is one line
+   (name, decision, round, remove) with its optional details under it, in a
+   single list. The first line's labels name the columns; later lines keep
+   their labels for screen readers only. Phones keep one card per college. */
+@media (min-width: 720px) {
+  #college-inputs { counter-reset: college; gap: 0; border-top: 1px solid var(--line-2); }
+  #college-inputs .college-row { counter-increment: college; grid-template-columns: 1.6rem minmax(0, 1fr) 11.75rem 11.25rem auto; align-items: end; gap: .3rem .6rem; padding: .7rem 0 .55rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+  #college-inputs .college-row::before { content: counter(college); grid-row: 1; grid-column: 1; align-self: end; line-height: 2.75rem; font-size: var(--t-sm); font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  #college-inputs .college-card-head { display: contents; }
+  #college-inputs .college-num { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #college-inputs .college-row-name { grid-column: 2; grid-row: 1; }
+  #college-inputs .college-row-decision:nth-of-type(3) { grid-column: 3; grid-row: 1; }
+  #college-inputs .college-row-decision:nth-of-type(4) { grid-column: 4; grid-row: 1; }
+  #college-inputs .college-row-remove { grid-column: 5; grid-row: 1; min-height: 2.75rem; border-color: transparent; }
+  #college-inputs .college-more { grid-column: 2 / -1; }
+  #college-inputs .college-more summary { font-weight: 500; font-size: var(--t-sm); padding: .15rem 0; min-height: 0; }
+  #college-inputs .college-row + .college-row label:not(.college-check) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #college-inputs .college-row:first-child { padding-top: .9rem; }
+  .form-wrap { max-width: 52rem; }
+}
+
 /* ── Celebration ── */
 #celebration-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
 #celebration-overlay.visible { opacity: 1; pointer-events: all; }
@@ -662,14 +685,22 @@ footer strong { font-weight: 600; }
   .nl-b { display: none; }
 }
 /* By the list's own width, so large text switches to cards too. */
-@container (max-width: 43rem) {
+@container (max-width: 60rem) {
   .e-head { display: none; }
-  .entry-card { grid-template-columns: auto auto auto 1fr; gap: .3rem 1.5rem; }
+  .entry-card { grid-template-columns: auto auto auto minmax(0, 1fr); gap: .5rem 1.5rem; padding: 1.35rem 0 1.5rem; border-bottom-color: var(--line-2); }
+  .entry-card:first-child { padding-top: .5rem; }
   .e-l { display: block; }
   .e-major, .e-main { grid-column: 1 / -1; }
-}
-@container (max-width: 24rem) {
-  .e-grp { grid-template-columns: minmax(0, 1fr); }
+  .e-major { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; margin-top: -.15rem; }
+  .e-sortval { flex-basis: 100%; }
+  .e-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .9rem 1.5rem; }
+  .e-groups .e-gh { position: static; width: auto; height: auto; overflow: visible; clip-path: none; margin-bottom: .3rem; }
+  .e-grp { padding-top: .55rem; box-shadow: inset 0 2px 0 var(--rule, var(--line)); }
+  .e-grp[data-d="Accepted"] { --rule: var(--acc); }
+  .e-grp[data-d="Waitlisted"] { --rule: var(--wl); }
+  .e-grp[data-d="Rejected"] { --rule: var(--rej); }
+  .e-grp[data-d="Pending"] { --rule: var(--pnd-line); }
+  .e-grp.is-empty { display: none; }
 }
 /* Phones and small tablets: the four places to go become a bottom tab bar. */
 @media (max-width: 860px) {
@@ -705,8 +736,7 @@ footer strong { font-weight: 600; }
   .start-gpa input, .start-gpa select, .slm-toggle { min-height: 44px; }
   .filters { padding: .9rem 1rem 1rem; }
   .slm-form { grid-template-columns: minmax(0, 1fr); }
-  .unit-row { grid-template-columns: 7rem minmax(0, 1fr) 1.6rem; }
-  .fact h3 { font-size: var(--t-lg); }
+  .stat-lead, .summary { font-size: var(--t-lg); }
   .is-kid .c-name { padding-left: 0; }
   .is-open .c-plot { display: none; }
   #legend:empty { min-height: 72px; flex: 1 1 100%; }

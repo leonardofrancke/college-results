@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=872ea703" rel="stylesheet">
+<link href="/app.css?v=c29bea8d" rel="stylesheet">
 <script src="/boot.js?v=79f02bd6"></script>
 </head>
 <body>
@@ -214,24 +214,21 @@
           <div class="sr-only" id="chart-status" role="status" aria-live="polite"></div>
         </section>
 
-        <section class="sheet about" data-in="numbers" aria-labelledby="about-heading">
-          <h2 id="about-heading">At a glance</h2>
-          <p class="page-meta" id="page-meta">Class of 2026</p>
-          <p class="summary" id="summary">Loading results…</p>
-          <div class="field" aria-hidden="true"><div class="field-marks" id="field-marks"></div><div class="field-key" id="field-key"></div></div>
-          <p class="about-cta"><button type="button" class="btn-main cta" data-action="cta-share">Add your results</button></p>
-        </section>
-
         <section class="sheet" id="stats-section" data-in="numbers" aria-labelledby="stats-heading" hidden>
           <div class="section-head">
             <div class="section-head-row"><h2 id="stats-heading" tabindex="-1">Statistics</h2><a class="head-link" href="/methodology.html">How these numbers work</a></div>
+          </div>
+          <div class="about" aria-label="At a glance">
+            <p class="page-meta" id="page-meta">Class of 2026</p>
+            <p class="summary" id="summary">Loading results…</p>
+            <div class="field-key" id="field-key"></div>
             <p class="scope-note" id="stats-scope-note"></p>
           </div>
-          <div id="facts"><h3 class="facts-h">In short</h3><div id="facts-list"></div></div>
           <div id="stats-inline"></div>
           <aside class="stats-close" aria-label="Before you decide anything">
-            <p>These are only the students who chose to share, and many listed only some of their colleges. They aren't anyone's odds of getting in. This page can't see essays, recommendations, or anything else that actually decides an application.</p>
             <p class="stats-close-key">Don't let one data point talk you out of applying somewhere you're excited about.</p>
+            <p>These are only the students who chose to share, and many listed only some of their colleges. They aren't anyone's odds of getting in. This page can't see essays, recommendations, or anything else that actually decides an application.</p>
+            <p class="about-cta"><button type="button" class="btn-main cta" data-action="cta-share">Add your results</button></p>
           </aside>
         </section>
 
@@ -248,7 +245,7 @@
             <input class="field-box" id="stu-find" type="search" placeholder="Find a major or college" autocomplete="off">
           </div>
           <div class="stu-flags" id="stu-flags" role="group" aria-label="Show only students who"><button type="button" class="chip" data-flag="no" aria-pressed="false">Got a no<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="waitlist" aria-pressed="false">Waitlisted<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="scholarship" aria-pressed="false">Scholarship<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="first" aria-pressed="false">First-gen<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="sport" aria-pressed="false">Recruited<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="sat" aria-pressed="false">Has an SAT<span class="n" aria-hidden="true"></span></button><button type="button" class="btn-link" id="stu-clear" data-action="stu-clear" hidden>Clear</button></div>
-          <div class="e-head" id="e-head" role="group" aria-label="Sort students"><button type="button" data-sort="gpa" aria-pressed="false">GPA</button><button type="button" data-sort="weighted" aria-pressed="false">Weighted</button><button type="button" data-sort="sat" aria-pressed="false">SAT</button><button type="button" data-sort="major" aria-pressed="false">Major</button><button type="button" data-sort="applied" aria-pressed="false">Decisions</button></div>
+          <div class="e-head" id="e-head" role="group" aria-label="Sort students"><button type="button" data-sort="gpa" aria-pressed="false">GPA</button><button type="button" data-sort="weighted" aria-pressed="false">Weighted</button><button type="button" data-sort="sat" aria-pressed="false">SAT</button><button type="button" data-sort="major" aria-pressed="false">Major</button><div class="e-head-decs" aria-hidden="true"><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" class="d-Accepted"/></svg>Accepted</span><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><path d="M7,1.25L12.75,10.75L1.25,10.75Z" class="d-Waitlisted"/></svg>Waitlisted</span><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><path d="M2.5,2.5H11.5V11.5H2.5Z" class="d-Rejected"/></svg>Rejected</span><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.3" class="d-Pending"/></svg>Pending</span></div></div>
           <div class="entries" id="entries" role="list"></div>
           <button type="button" class="btn-quiet" id="entries-more" hidden></button>
           <div class="sr-only" id="entries-status" role="status" aria-live="polite"></div>
@@ -384,7 +381,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=be2a6bba"></script>
+<script src="/app.js?v=12cc44fc"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">
