@@ -820,7 +820,7 @@ describe('scope, empty states, errors', () => {
 
   test('statistics say what they are based on', async () => {
     const p = await page();
-    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ decisions\. Percentages appear only for groups of 5 or more\.$/);
+    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ decisions\. Percentages appear only when at least 5 different students are behind them, so one student with many applications can't make a trend\.$/);
     await p.fill('#slm-gpa', '3.4');
     await p.waitForSelector('.slm-chip');
     assert.match(await p.textContent('#stats-scope-note'), /matching GPA 3\.10 to 3\.70/);
@@ -1201,7 +1201,7 @@ describe('results first screen, design pass (Dec 5)', () => {
     for (const b of await p.$$('#legend .legend-item')) assert.ok(await b.isVisible());
     const box = await p.$eval('#legend', e => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     assert.ok(box.sw <= box.cw + 1, 'legend does not scroll sideways');
-    assert.match(await p.textContent('#chart-main .c-row:not(.c-axis) .c-count'), /of \d+ admitted/);
+    assert.match(await p.textContent('#chart-main .c-row:not(.c-axis) .c-count'), /^(\d+ yes · \d+ no|Open admission|None final)$/);
     await p.click('[data-detail-set="3"]');
     assert.equal(await p.evaluate(() => document.documentElement.dataset.detail), '3');
     await p.context().close();
