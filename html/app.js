@@ -5,6 +5,8 @@ const DECISIONS = ['Accepted','Rejected','Waitlisted','Pending'];
 const DECISION_ORDER = ['Accepted','Waitlisted','Rejected','Pending'];
 // Colours are CSS custom properties (see app.css), one class per decision.
 const PILL_CLASS = {Accepted:'dp-acc',Rejected:'dp-den',Waitlisted:'dp-wl',Pending:'dp-pnd'};
+// Words for each outcome where they label a group of a student's colleges.
+const DECISION_LABEL = { Accepted: 'Accepted', Waitlisted: 'Waitlisted', Rejected: 'Rejected', Pending: 'Pending' };
 
 // Decisions were distinguished by colour alone, and green-vs-red is the exact
 // pair red-green colourblind readers cannot separate — roughly 1 in 12 men. On
@@ -1877,15 +1879,24 @@ function renderEntries(rows) {
     const real = g.colleges.filter(c => !isNoCollege(c)), yes = real.filter(c => c.decision === 'Accepted').length;
     const sortVal = { weighted: g.gpa_weighted ? gpa2(g.gpa_weighted) : '<i>–</i>', sat: e(g.sat) || '<i>–</i>', act: e(g.act) || '<i>–</i>', applied: real.length, yes }[sk];
     const bits = [g.act ? `ACT ${e(g.act)}` : '', g.class_rank ? `Rank ${e(g.class_rank)}` : '', g.essay_rating ? `Essay ${e(g.essay_rating)}/5` : '', g.first_gen === 'yes' ? 'First-gen' : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('');
-    const decs = g.colleges.map(c => `<li class="${c.enrolling === 'yes' ? 'is-going' : ''}">${decisionIcon(c.decision).outerHTML}<span>${isNoCollege(c) ? e(c.college_name) : `<button type="button" class="e-col" data-open-college="${e(c.college_name)}">${e(c.college_name)}</button>`}<span class="sr-only">: ${e(c.decision)}</span>${decisionExtras(c).length ? ` <small>${e(decisionExtras(c).join(', '))}</small>` : ''}</span></li>`).join('');
-    return `<article class="entry-card" role="listitem" tabindex="-1" data-entry="${i}">
+    // Decisions grouped by outcome, each group with a visible word, so the
+    // shapes never have to be decoded from a key somewhere else on the page.
+    const li = c => `<li class="${c.enrolling === 'yes' ? 'is-going' : ''}">${isNoCollege(c) ? e(c.college_name) : `<button type="button" class="e-col" data-open-college="${e(c.college_name)}">${e(c.college_name)}</button>`}<span class="sr-only">: ${e(c.decision)}</span>${decisionExtras(c).filter(x => x !== 'Enrolling').length ? ` <small>${e(decisionExtras(c).filter(x => x !== 'Enrolling').join(', '))}</small>` : ''}</li>`;
+    const kinds = [...DECISION_ORDER, ...new Set(g.colleges.map(c => c.decision).filter(d => !DECISION_ORDER.includes(d)))];
+    const decs = kinds.map(d => {
+      const cs = g.colleges.filter(c => c.decision === d);
+      return cs.length ? `<div class="e-grp"><p class="e-gh">${decisionIcon(d).outerHTML}${e(DECISION_LABEL[d] || d)}<span class="n">${cs.length}</span></p><ul class="entry-decisions">${cs.map(li).join('')}</ul></div>` : '';
+    }).join('');
+    const going = real.find(c => c.enrolling === 'yes');
+    const label = `Student, GPA ${isNaN(parseFloat(g.gpa)) ? 'not given' : parseFloat(g.gpa).toFixed(2)}, ${real.length} college${real.length !== 1 ? 's' : ''}`;
+    return `<div class="entry-card" role="listitem" tabindex="-1" data-entry="${i}" aria-label="${e(label)}">
       <div class="e-num${sk === 'gpa' ? ' is-sorted' : ''}"><span class="e-l">GPA</span><b>${gpa2(g.gpa)}</b></div>
       <div class="e-num${sk === 'weighted' ? ' is-sorted' : ''}"><span class="e-l">Weighted</span>${g.gpa_weighted ? gpa2(g.gpa_weighted) : '<i>–</i>'}</div>
       <div class="e-num${sk === 'sat' ? ' is-sorted' : ''}"><span class="e-l">SAT</span>${e(g.sat) || '<i>–</i>'}</div>
       <div class="e-major">${g.major ? e(g.major) : '<i>No major given</i>'}${bits ? `<div class="e-bits">${bits}</div>` : ''}</div>
-      <div class="e-main">${sk === 'act' ? `<p class="e-sortval">ACT <b>${sortVal}</b></p>` : sk === 'applied' || sk === 'yes' ? `<p class="e-sortval"><b>${yes}</b> ${yes === 1 ? 'yes' : "yes's"} from <b>${real.length}</b> college${real.length !== 1 ? 's' : ''}</p>` : ''}<ul class="entry-decisions">${decs}</ul>
+      <div class="e-main">${sk === 'act' ? `<p class="e-sortval">ACT <b>${sortVal}</b></p>` : sk === 'applied' || sk === 'yes' ? `<p class="e-sortval"><b>${yes}</b> ${yes === 1 ? 'yes' : "yes's"} from <b>${real.length}</b> college${real.length !== 1 ? 's' : ''}</p>` : ''}${going ? `<p class="e-going">Enrolling at <b>${e(going.college_name)}</b></p>` : ''}<div class="e-groups">${decs}</div>
       ${g.extracurriculars ? `<details class="entry-ecs"><summary>Extracurriculars</summary><p>${e(g.extracurriculars)}</p></details>` : ''}</div>
-    </article>`;
+    </div>`;
   }).join('');
   more.hidden = shown >= groups.length;
   more.textContent = `Show ${Math.min(ENTRIES_PAGE, groups.length - shown)} more`;
@@ -2119,7 +2130,7 @@ function addCollege(name='', decision='', decisionType='', schoolType='Universit
     </div>
     <div class="college-row-name">
       <label for="cn-${id}">College name</label>
-      <input type="text" id="cn-${id}" value="${escHtml(name)}" autocomplete="off"
+      <input type="text" id="cn-${id}" value="${escHtml(name)}" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug-${id}"
         oninput="showSuggestions('cn-${id}')" onkeydown="suggestionKey(event)" onblur="setTimeout(()=>hideSuggestions('cn-${id}'),350)">
       <div class="sug-drop" id="sug-${id}" role="listbox" aria-label="Matching colleges" data-for="cn-${id}"></div>
@@ -2145,6 +2156,15 @@ function addCollege(name='', decision='', decisionType='', schoolType='Universit
     </details>`;
   document.getElementById('college-inputs').appendChild(div);
   renumberColleges();
+}
+// "+ Add another college": the new card's name field gets focus and is
+// scrolled clear of the phone tab bar, so typing can start right away.
+function addCollegeAndFocus() {
+  addCollege();
+  const input = document.querySelector('#college-inputs .college-row:last-child input[id^="cn-"]');
+  if (!input) return;
+  input.focus({ preventScroll: true });
+  input.scrollIntoView({ block: 'center', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
 }
 function removeCollege(id) {
   const el = document.getElementById(id);
