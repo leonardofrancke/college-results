@@ -394,7 +394,7 @@ function wilson(yes, n) {
 const ciOf = (yes, n, students) => students >= MIN_RATE_N && students < WIDE_N ? wilson(yes / n * students, students) : null;
 const ciText = ci => ci ? `could be ${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)}%` : '';
 // For one college, where each student has at most one decision, n is students.
-const admitted = (a, n) => n >= MIN_RATE_N ? `${a} of ${n} (${Math.round(a / n * 100)}%${n < WIDE_N ? `, ${ciText(wilson(a, n))}` : ''})` : `${a} of ${n}`;
+const admitted = (a, n) => n >= MIN_RATE_N ? `${fmtN(a)} of ${fmtN(n)} (${Math.round(a / n * 100)}%${n < WIDE_N ? `, ${ciText(wilson(a, n))}` : ''})` : `${a} of ${n}`;
 // Evidence behind a set of decisions, counted in students: N² / Σmᵢ², where mᵢ
 // is how many of the decisions came from student i. Seventeen decisions from
 // one student count as 1, not 17; five students with one decision each are 5.
@@ -747,7 +747,7 @@ function renderSummary(rows) {
     el.append(num('s0', fmtN(n)), ` student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''} ${all ? 'shared their results' : 'applied to ' + noun}. `,
       num('s1', fmtN(ok)), all ? ' got into at least one college.' : ' got into at least one.');
     const decided4 = rows.filter(r => isFourYear(r) && (r.decision === 'Accepted' || r.decision === 'Rejected'));
-    if (t.n) el.append(' Four-year colleges said yes ', num('s2', `${fmtN(t.yes)} of ${fmtN(t.n)}`), ` time${t.n !== 1 ? 's' : ''}${rateOk(decided4) ? ` (${Math.round(t.yes / t.n * 100)}%)` : `, ${fromWho(decided4)}`}${openText(t) ? `, not counting ${openText(t)}` : ''}.`);
+    if (t.n) el.append(' Four-year colleges said yes ', num('s2', `${fmtN(t.yes)} of ${fmtN(t.n)}`), ` time${t.n !== 1 ? 's' : ''}${rateOk(decided4) ? ` (${Math.round(t.yes / t.n * 100)}%${rateCi(decided4) ? `, ${ciText(rateCi(decided4))}` : ''})` : `, ${fromWho(decided4)}`}${openText(t) ? `, not counting ${openText(t)}` : ''}.`);
     if (gpas.length) el.append(' Average unweighted GPA: ', num('s3', (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2)), '.');
   }
   const answers = rows.filter(r => !isNoCollege(r)).length;
@@ -779,7 +779,7 @@ function renderSummary(rows) {
 // thing in words, so this is hidden from assistive technology.
 function renderField(rows) {
   document.getElementById('field-key').innerHTML = DECISION_ORDER.map(d => [d, rows.filter(r => r.decision === d && !isNoCollege(r)).length]).filter(x => x[1])
-    .map(([d, n]) => `<span>${decisionIcon(d).outerHTML}<b>${n}</b> ${nounFor(d, n)}</span>`).join('');
+    .map(([d, n]) => `<span>${decisionIcon(d).outerHTML}<b>${fmtN(n)}</b> ${nounFor(d, n)}</span>`).join('');
 }
 
 const med = a => { const v = [...a].sort((x, y) => x - y); return v.length ? (v[Math.floor((v.length - 1) / 2)] + v[Math.ceil((v.length - 1) / 2)]) / 2 : 0; };
@@ -1116,7 +1116,7 @@ function buildChart(opts) {
     const counts = {};
     shown.forEach(p => { counts[p.r.decision] = (counts[p.r.decision] || 0) + 1; });
     const acc = shown.filter(p => p.r.decision === 'Accepted'), t = tally(shown.map(p => p.r));
-    const summary = DECISION_ORDER.filter(d => counts[d]).map(d => `${counts[d]} ${nounFor(d, counts[d])}`).join(', ');
+    const summary = DECISION_ORDER.filter(d => counts[d]).map(d => `${fmtN(counts[d])} ${nounFor(d, counts[d])}`).join(', ');
     const all = g.kind === 'type' ? 0 : reportsAt.get(g.key) || 0;
     // Community colleges admit everyone: a yes/no count there says nothing.
     const open = openCollege(shown.map(p => p.r));
@@ -1808,7 +1808,7 @@ function renderYou(rows) {
   const going = rows.filter(r => r.enrolling === 'yes' && !isNoCollege(r));
   going.forEach(r => { const k = canonKey(r.college_name), g = by.get(k) || { name: name(r.college_name), n: 0 }; g.n++; by.set(k, g); });
   const top = [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 3);
-  host.innerHTML = `<p><b>${n} student${n !== 1 ? 's' : ''} like you.</b> ${top.length ? 'Most common next stops:' : ''}</p>${top.map(t => `<button type="button" data-open-college="${escHtml(t.name)}">${escHtml(t.name)} <span>${t.n}</span></button>`).join('')}`;
+  host.innerHTML = `<p><b>${fmtN(n)} student${n !== 1 ? 's' : ''} with numbers near yours.</b> ${top.length ? 'Where the most of them are enrolling:' : ''}</p>${top.map(t => `<button type="button" data-open-college="${escHtml(t.name)}">${escHtml(t.name)} <span>${t.n}</span></button>`).join('')}`;
 }
 
 // ── Student sorting and filters ────────────────────────────────────────────
@@ -2034,7 +2034,7 @@ const isInState = r => {
   return UC_RE.test(n) || CSU_RE.test(n) || isOpenAdmission(r) || CA_PRIVATE_RE.test(n);
 };
 const openAttr = n => `data-open-college="${escHtml(n)}"`;
-const share = (n, total) => total >= MIN_RATE_N ? `${n} (${Math.round(n / total * 100)}%)` : String(n);
+const share = (n, total) => total >= MIN_RATE_N ? `${fmtN(n)} (${Math.round(n / total * 100)}%)` : String(n);
 
 // Plain-words shares for Statistics ("About 6 in 10"), with exact counts under five.
 function inTen(n, t) {
@@ -2054,7 +2054,9 @@ function renderFacts(allRows) {
   if (!data.length) return;
   const uniq = rows => new Set(rows.map(studentKey)).size;
   const going = data.filter(r => r.enrolling === 'yes');
-  if (going.length) {
+  // A sentence about enrollment only once five students say where they're going:
+  // with fewer, a headline would describe (and nearly point at) one person.
+  if (uniq(going) >= MIN_RATE_N) {
     const by = DEST_ORDER.map(d => [d, uniq(going.filter(r => destOf(r) === d))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
     const t = by.reduce((s, x) => s + x[1], 0), [top, n] = by[0];
     const noun = { 'Community college': 'community college', CSU: 'a CSU', UC: 'a UC', 'Private 4-year': 'a private college', 'Public (out of state)': 'a public college in another state', 'Trade school': 'a trade school' };
@@ -2088,7 +2090,7 @@ function renderStatsInline(allRows) {
   document.getElementById('stats-heading').textContent = activeCollegeFilter === 'All' ? 'Statistics' : `Statistics: ${scope}`;
   const students = nStudents(data);
   document.getElementById('stats-scope-note').textContent =
-    `Based on ${students} student${students !== 1 ? 's' : ''} and ${data.length} decision${data.length !== 1 ? 's' : ''}${slmFilter ? ` matching ${slmParts().map(p => p.text).join(', ')}` : ''}. Percentages appear only when at least ${MIN_RATE_N} different students are behind them, so one student with many applications can't make a trend.`;
+    `Based on ${fmtN(students)} student${students !== 1 ? 's' : ''} and ${fmtN(data.length)} decision${data.length !== 1 ? 's' : ''}${slmFilter ? ` matching ${slmParts().map(p => p.text).join(', ')}` : ''}. Percentages appear only when at least ${MIN_RATE_N} different students are behind them, so one student with many applications can't make a trend.`;
 
   const name = displayNamer(data);
   const isYes = r => r.decision === 'Accepted';
