@@ -729,8 +729,7 @@ function renderSummary(rows) {
     if (gpas.length) el.append(' Average unweighted GPA: ', num('s3', (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2)), '.');
   }
   const answers = rows.filter(r => !isNoCollege(r)).length;
-  // The lede is only shown in Simple, so Detailed and Everything repeat the
-  // cohort and the small-sample warning right above the chart.
+  // The lede introduces the Colleges view (on phones, only its first sentence).
   const scopeLine = document.getElementById('chart-scope');
   // The page title already gives the whole class; this line appears only when
   // the chart covers fewer students than that, or too few to go on.
@@ -738,8 +737,13 @@ function renderSummary(rows) {
   const cohort = new Set(allData.filter(r => r.grad_year == 2026).map(studentKey)).size;
   document.getElementById('page-cohort').textContent = cohort ? `${cohort} student${cohort !== 1 ? 's' : ''} shared their results` : '';
   if (n && n < MIN_RATE_N) scopeLine.prepend(Object.assign(document.createElement('b'), { textContent: 'Too few reports to draw a conclusion.' }), ' ');
-  document.getElementById('lede').textContent = !n ? el.textContent
-    : `${n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : ''}Where Live Oak students applied and what each college decided, as shared voluntarily by ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''} (${answers} decision${answers !== 1 ? 's' : ''}). It's a record of what happened, not anyone's odds. Each dot is one decision, placed by that student's ${METRICS[activeChartType].label}.`;
+  const lede = document.getElementById('lede');
+  lede.textContent = '';
+  if (!n) lede.textContent = el.textContent;
+  else {
+    lede.append(`${n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : ''}Where Live Oak students applied and what each college decided, as shared voluntarily by ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''} (${answers} decision${answers !== 1 ? 's' : ''}). It's a record of what happened, not anyone's odds.`);
+    lede.append(Object.assign(document.createElement('span'), { className: 'lede-how', textContent: ` Each dot is one decision, placed by that student's ${METRICS[activeChartType].label}.` }));
+  }
   document.getElementById('page-meta').textContent =
     `Class of 2026${all ? '' : ', ' + categoryLabel(activeCollegeFilter)}${slmFilter ? ', ' + slmParts().map(p => p.text).join(', ') : ''}`;
 }
@@ -1003,8 +1007,8 @@ function buildChart(opts) {
     types.sort((a, b) => b.n - a.n);
     cols = types.flatMap(t => t.open ? [t, ...t.kids.map(k => ({ ...k, kid: true }))] : [t]);
   }
-    const lede = document.getElementById('lede');
-  if (/placed by that student's /.test(lede.textContent)) lede.textContent = lede.textContent.replace(/placed by that student's .*$/, `placed by that student's ${m.label}.`);
+  const how = document.querySelector('#lede .lede-how');
+  if (how) how.textContent = ` Each dot is one decision, placed by that student's ${m.label}.`;
 
   document.getElementById('chart-col-count').textContent = simple || !total ? ''
     : `${total} college${total !== 1 ? 's' : ''} · ${shown.length} decision${shown.length !== 1 ? 's' : ''}`;
@@ -2091,7 +2095,7 @@ function renderStatsInline(allRows) {
   const scholRows = DEST_ORDER.filter(d => d !== 'Community college').map(d => [TYPE_NAMES[d], data.filter(r => isYes(r) && destOf(r) === d)]).filter(([, rows]) => rows.length);
   const scholRow = (label, rows) => { const n = rows.filter(r => r.scholarship === 'yes').length; return barRow(label, rateOk(rows) ? n / rows.length * 100 : null, `${n} of ${rows.length}${rateOk(rows) ? ` (${Math.round(n / rows.length * 100)}%)` : ''} <span class="n">${fromWho(rows)}</span>`); };
   const outcomes =
-    statBlock('Four-year admissions by unweighted GPA', bandRows.map(([l, r]) => rateRow(l, r)).join('') + compareNote(bandRows.map(x => x[1])), 'Yes out of yes + no. Each band holds different colleges, and students with higher GPAs often apply to more selective ones, so don\'t read the bands as odds.') +
+    statBlock('Four-year admissions by unweighted GPA', bandRows.map(([l, r]) => rateRow(l, r)).join('') + compareNote(bandRows.map(x => x[1])), 'Yes out of yes + no. Each band holds different students applying to different colleges, so a difference between bands isn\'t evidence about GPA itself. Don\'t read the bands as odds.') +
     statBlock('Early or regular (four-year colleges)', roundRows.map(([l, r]) => rateRow(l, r)).join('') + compareNote(roundRows.map(x => x[1])), 'Early and regular applications went to different colleges, so these can\'t be compared as odds.') +
     statBlock('Acceptances that came with a scholarship', scholRows.map(([l, r]) => scholRow(l, r)).join(''));
 
