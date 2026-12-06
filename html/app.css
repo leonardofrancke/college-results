@@ -49,7 +49,8 @@
   --control-h: 2.5rem;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-sheet: cubic-bezier(.32, .72, 0, 1);
-  --nav-h: 60px;
+  --nav-min: 60px;   /* the nav's own height */
+  --nav-h: 60px;     /* what it covers when sticky; JS keeps it measured, 0 when static */
   --tabbar-h: 56px;
   --page-w: 76rem;
   --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23655f54' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M1.5 1.5L6 6l4.5-4.5'/></svg>");
@@ -104,6 +105,8 @@ h4 { font-size: var(--t-base); font-weight: 600; line-height: 1.3; }
 small { font-size: .9em; color: var(--text-3); font-weight: 400; }
 .scope-note { font-size: var(--t-sm); color: var(--text-3); max-width: 72ch; text-wrap: pretty; }
 .scope-note a { color: inherit; }
+/* Filled in when the data arrives: hold their line so nothing below jumps. */
+#chart-section > .section-head .scope-note, .page-cohort { min-height: 1lh; }
 /* Counts beside a label. Tabular figures only on numbers, never on prose:
    Schibsted's tabular period and comma are full-width. */
 .n { font-size: .9em; font-weight: 400; color: var(--text-3); margin-left: .35em; font-variant-numeric: tabular-nums; }
@@ -144,7 +147,7 @@ button, .nav-link, summary { -webkit-user-select: none; user-select: none; -webk
 .nav-submit:active, .chip:active, .filter-pill:active { transform: scale(.97); }
 
 /* ── Nav ── */
-nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-h); background: var(--surface); box-shadow: 0 1px 0 var(--line); display: flex; align-items: center; gap: .5rem; padding: 0 max(1.5rem, calc((100% - var(--page-w)) / 2 + 1.5rem)); }
+nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); background: var(--surface); box-shadow: 0 1px 0 var(--line); display: flex; align-items: center; gap: .5rem; padding: 0 max(1.5rem, calc((100% - var(--page-w)) / 2 + 1.5rem)); }
 .nav-logo { display: inline-flex; align-items: center; gap: .55rem; font-size: var(--t-lg); letter-spacing: -.015em; white-space: nowrap; color: var(--text); text-decoration: none; margin-right: 1.5rem; }
 .nav-mark { width: 1.6rem; height: 1.6rem; color: var(--accent); flex: none; }
 .nl-a { font-weight: 700; }
@@ -387,7 +390,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-h); backgroun
   background: var(--surface); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: .85rem 1rem; font-size: var(--t-sm); line-height: 1.45;
   box-shadow: var(--shadow); pointer-events: none; overflow-wrap: break-word;
 }
-#dot-tooltip.is-pinned { pointer-events: auto; }
+#dot-tooltip.is-pinned, #dot-tooltip.is-live { pointer-events: auto; }
 .tip-facts { display: flex; flex-wrap: wrap; gap: 0 .8rem; font-weight: 600; }
 .tip-decs { list-style: none; margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); display: grid; gap: .2rem; }
 .tip-decs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4rem; color: var(--text-2); }
@@ -465,6 +468,8 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-h); backgroun
 .e-gh .n { margin-left: .1rem; }
 .entry-decisions { list-style: none; display: flex; flex-wrap: wrap; gap: .15rem 0; font-size: var(--t-md); }
 .entry-decisions li { display: inline; }
+/* Short names ("UCLA") still make a 24px target (WCAG 2.5.8). */
+.entry-decisions .e-col { display: inline-block; min-height: max(24px, 1.5rem); min-width: 24px; vertical-align: middle; }
 .entry-decisions li:not(:last-child)::after { content: '·'; margin: 0 .5rem; color: var(--border-2); }
 .entry-decisions small { color: var(--text-3); }
 .is-going .e-col { font-weight: 600; }
@@ -669,10 +674,10 @@ footer strong { font-weight: 600; }
 }
 /* Phones and small tablets: the four places to go become a bottom tab bar. */
 @media (max-width: 860px) {
-  :root { --nav-h: 52px; }
+  :root { --nav-min: 52px; --nav-h: 0px; }
   html { scroll-padding-top: 12px; scroll-padding-bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom)); }
   body { padding-bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); }
-  nav { position: static; padding: 0 1rem; min-height: var(--nav-h); }
+  nav { position: static; padding: 0 1rem; }
   .nav-logo { margin-right: 0; font-size: var(--t-base); }
   .nl-b { display: inline; }
   .nav-tools { margin-left: auto; gap: 0; }
@@ -727,7 +732,7 @@ footer strong { font-weight: 600; }
   #chart-section > .section-head .chart-tools-end { display: contents; }
   #chart-section > .section-head .seg-view { flex: none; order: 1; }
   #chart-section > .section-head .seg-view button { min-height: 36px; font-size: var(--t-sm); }
-  #chart-section > .section-head .scope-note { order: 2; flex: 1 1 auto; }
+  #chart-section > .section-head .scope-note { order: 2; flex: 1 1 100%; }
   #compare-open { order: 3; min-height: 0; padding: .65rem .2rem; margin: -.65rem 0 -.65rem auto; background: none; box-shadow: none; color: var(--accent); font-size: var(--t-md); font-weight: 500; text-decoration: underline; text-underline-offset: .2em; }
   .chart-scope { font-size: var(--t-sm); margin: 0 0 .5rem; }
   .chart-tools { gap: .4rem .5rem; padding-bottom: .3rem; }

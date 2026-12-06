@@ -1298,14 +1298,21 @@ function unpinDot() {
   _tooltipDot = null; _tooltipPinned = false;
   const tip = document.getElementById('dot-tooltip');
   tip.style.display = 'none';
-  tip.classList.remove('is-pinned');
+  tip.classList.remove('is-pinned', 'is-live');
+  clearTimeout(showDot.t);
 }
 function showDot(dot, pin, point) {
   if (_tooltipDot && _tooltipDot !== dot) _tooltipDot.classList.remove('pinned');
   if (pin && (_tooltipDot !== dot || !_tooltipPinned)) _pinnedAt = performance.now();
   _tooltipDot = dot; _tooltipPinned = pin;
   dot.classList.add('pinned');
-  document.getElementById('dot-tooltip').classList.toggle('is-pinned', pin);
+  const tip = document.getElementById('dot-tooltip');
+  tip.classList.toggle('is-pinned', pin);
+  // While the pointer sweeps across marks the preview lets it pass through;
+  // once it rests on one, the preview can be hovered and its text selected.
+  tip.classList.remove('is-live');
+  clearTimeout(showDot.t);
+  if (!pin) showDot.t = setTimeout(() => tip.classList.add('is-live'), 350);
   showTooltip(scatterData[+dot.dataset.idx], point || dotAnchor(dot));
 }
 function dotAnchor(dot) {
@@ -2817,10 +2824,17 @@ function bindChartInteractions(chartMain) {
     if (!canHover || _tooltipPinned) return;
     const svg = e.target.closest('.c-plot svg');
     const d = svg && nearestDot(svg, e, 14);
-    if (!d) { if (_tooltipDot) unpinDot(); return; }
+    // A short grace period lets the pointer travel onto the preview, so its
+    // text can be read and selected (WCAG 1.4.13, hoverable).
+    clearTimeout(hideSoon.t);
+    if (!d) { if (_tooltipDot) hideSoon(); return; }
     if (d !== _tooltipDot) showDot(d, false, { x: e.clientX, y: e.clientY });
   });
-  chartMain.addEventListener('mouseleave', () => { if (_tooltipDot && !_tooltipPinned) unpinDot(); });
+  const tipEl = document.getElementById('dot-tooltip');
+  function hideSoon() { clearTimeout(hideSoon.t); hideSoon.t = setTimeout(() => { if (_tooltipDot && !_tooltipPinned) unpinDot(); }, 300); }
+  chartMain.addEventListener('mouseleave', e => { if (_tooltipDot && !_tooltipPinned && !tipEl.contains(e.relatedTarget)) hideSoon(); });
+  tipEl.addEventListener('mouseenter', () => clearTimeout(hideSoon.t));
+  tipEl.addEventListener('mouseleave', e => { if (!_tooltipPinned && !chartMain.contains(e.relatedTarget)) hideSoon(); });
   chartMain.addEventListener('click', e => {
     const star = e.target.closest('[data-save]');
     if (star) return toggleSaved(star.dataset.save);

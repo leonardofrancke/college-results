@@ -1210,4 +1210,24 @@ describe('design system pass (Dec 2026)', () => {
     assert.equal(await p.$eval('#chart-main .c-axis .c-plot span', s => getComputedStyle(s).fontVariantNumeric), 'normal');
     await p.context().close();
   });
+  test("a mark's hover preview can itself be hovered, and Escape closes it (WCAG 1.4.13)", async () => {
+    const p = await page();
+    const dot = p.locator('#chart-main .c-row[data-kind="college"] .chart-dot').first();
+    await dot.scrollIntoViewIfNeeded();
+    const d = await dot.boundingBox();
+    await p.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
+    await p.waitForSelector('#dot-tooltip', { state: 'visible' });
+    assert.equal(await p.$eval('#dot-tooltip', t => getComputedStyle(t).pointerEvents), 'none', 'a sweeping pointer passes through');
+    await p.waitForTimeout(450);
+    const t = await p.locator('#dot-tooltip').boundingBox();
+    // Travel across the gap onto the preview, then rest on it.
+    await p.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 8 });
+    await p.waitForTimeout(500);
+    assert.ok(await p.isVisible('#dot-tooltip'), 'stays open while hovered');
+    assert.ok(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest('#dot-tooltip'), [t.x + t.width / 2, t.y + t.height / 2]), 'the pointer is on the preview');
+    await p.keyboard.press('Escape');
+    assert.equal(await p.isVisible('#dot-tooltip'), false, 'Escape dismisses it');
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
 });
