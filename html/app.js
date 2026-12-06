@@ -1239,7 +1239,7 @@ function addYouHandle(host, you, m, x) {
 // Legend swatches mirror the plotted shape, so the key works without colour.
 function renderLegend(host, used, rows) {
   host.innerHTML = used.map(d => `<button type="button" class="legend-item" data-decision="${d}" aria-pressed="${activeFilter === d ? 'true' : 'false'}">
-      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${dotSvg(d, 7, 7, 5, `class="d-${d}"`)}</svg><b>${fmtN(rows.filter(r => r.decision === d).length)}</b> ${nounFor(d, rows.filter(r => r.decision === d).length)}</button>`).join('');
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${dotSvg(d, 7, 7, 5, `class="d-${d}"`)}</svg><b>${fmtN(rows.filter(r => r.decision === d).length)}</b> <span class="lg-w">${nounFor(d, rows.filter(r => r.decision === d).length)}</span></button>`).join('');
   host.classList.toggle('has-active', !!activeFilter);
 }
 
@@ -1492,7 +1492,7 @@ function openCollegeDetail(name, opts) {
     <p class="modal-sub">${fmtN(total)} report${total !== 1 ? 's' : ''} from Live Oak students${t.missing ? `, ${t.missing} with no decision` : ''}</p>
     <div class="modal-lead">${figs}</div>
     <p class="modal-rate">${openCollege(rows) ? 'Open admission: community colleges take everyone who applies, so a yes here says nothing about grades' : t.n ? `${admitted(t.yes, t.n)} admitted among final decisions` : 'No final decisions yet'}.${programNo(rows) ? ' The college itself admits everyone; a no or a waitlist here was most likely for a selective program, such as nursing.' : ''}${escHtml(scopeText())}</p>
-    <div class="modal-acts"><button type="button" class="btn-quiet btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button><button type="button" class="btn-quiet" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`}</button></div>
+    <div class="modal-acts"><button type="button" class="btn-quiet btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button><button type="button" class="btn-quiet" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`}</button><button type="button" class="btn-quiet" data-compare-with="${escHtml(shownName)}">Compare</button></div>
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} Live Oak report${total !== 1 ? 's' : ''}. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
     ${facts ? `<div class="modal-section"><h3>Admitted students</h3><table class="mini-table"><thead><tr><td></td><th scope="col">${acc.length === 1 ? 'Value' : 'Range'}</th>${acc.length >= MIN_RATE_N ? '<th scope="col">Average</th>' : ''}<th scope="col">Reported by</th></tr></thead><tbody>${facts}</tbody></table></div>` : ''}
@@ -1505,7 +1505,7 @@ function openCollegeDetail(name, opts) {
   strip.innerHTML = stripSvg(rows, strip.clientWidth || 320, true);
 }
 
-function openCompare() {
+function openCompare(first) {
   const rows = viewRows().filter(r => !isNoCollege(r));
   const name = displayNamer(scatterData);
   const colleges = [...new Set(rows.map(r => name(r.college_name)))].sort((a, b) => a.localeCompare(b));
@@ -1533,7 +1533,9 @@ function openCompare() {
   };
   // Start from the two most-applied colleges in view, not A and B of the alphabet.
   const mine = colleges.filter(c => saved.has(canonKey(c)));
-  const top = mine.length > 1 ? mine : _chartCols.filter(c => colleges.includes(c));
+  let top = mine.length > 1 ? mine : _chartCols.filter(c => colleges.includes(c));
+  // From a college's details: that college first, then the usual next one.
+  if (first && colleges.includes(first)) top = [first, ...top.filter(c => c !== first)];
   const lead = (c, list) => c ? [c, ...list.filter(x => x !== c)] : list;
   const pick = document.createElement('div');
   pick.className = 'compare-pick';
@@ -2925,6 +2927,12 @@ function bindUi() {
   $('text-smaller').addEventListener('click', () => changeTextSize(-1));
   $('text-bigger').addEventListener('click', () => changeTextSize(1));
   $('theme-toggle').addEventListener('click', toggleTheme);
+  // Text size and theme share one small menu, so the header leads with the views.
+  const disp = $('display-btn'), pop = $('display-pop');
+  const setDisp = open => { pop.hidden = !open; disp.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  disp.addEventListener('click', () => setDisp(pop.hidden));
+  document.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('.display-menu')) setDisp(false); });
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape') { setDisp(false); disp.focus(); } });
 
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-action]');
@@ -3031,6 +3039,8 @@ function bindUi() {
   $('college-modal').addEventListener('click', e => {
     const s = e.target.closest('[data-save]');
     if (s) return toggleSaved(s.dataset.save);
+    const c = e.target.closest('[data-compare-with]');
+    if (c) { closeModal('college-modal', { restoreFocus: false }); return openCompare(c.dataset.compareWith); }
     const b = e.target.closest('[data-students-at]');
     if (!b) return;
     const at = b.dataset.studentsAt;
@@ -3095,8 +3105,12 @@ function setView(v, opts) {
   if (opts && opts.focus) document.getElementById('results-title').focus();
   window.scrollTo(0, 0);
 }
+// Each tab leads with its own heading; the class and the count stay above it.
+const VIEW_TITLES = { colleges: 'Class of 2026 college results', students: 'Class of 2026, student by student', numbers: 'Class of 2026 in numbers' };
 function syncView() {
   document.getElementById('page-results').dataset.view = view;
+  const h1 = document.getElementById('results-title');
+  if (h1 && h1.lastChild && h1.lastChild.nodeType === 3) h1.lastChild.textContent = VIEW_TITLES[view] || VIEW_TITLES.colleges;
   document.querySelectorAll('.nav-link[data-view]').forEach(a => {
     const on = currentPage === 'results' && a.dataset.view === view;
     a.classList.toggle('active', on);

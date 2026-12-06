@@ -7,6 +7,8 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright-core');
 const { start } = require('./harness');
+// Text size and theme live in the header's "Aa" menu (since Dec 6): open it, then press.
+const display = async (p, sel) => { if (!(await p.isVisible(sel))) await p.click('#display-btn'); await p.click(sel); };
 const { LONG_NAME } = require('../fixtures/synthetic-results');
 
 let h, browser;
@@ -47,11 +49,11 @@ describe('theme and text size keep the current view (audit F19)', () => {
     await pickSchools(p, 'UCs');
     const ucStats = await statsText(p);
     assert.notEqual(ucStats, allStats, 'fixture should make UC stats differ from all-school stats');
-    await p.click('#theme-toggle');
+    await display(p, '#theme-toggle');
     assert.equal(await p.getAttribute('html', 'data-theme'), 'dark');
     assert.equal(await statsText(p), ucStats, 'statistics changed when only the theme changed');
     assert.equal(await p.textContent('#stats-heading'), 'Statistics: UCs');
-    await p.click('#theme-toggle');
+    await display(p, '#theme-toggle');
     assert.equal(await statsText(p), ucStats);
     assert.deepEqual(p.errors, []);
     await p.context().close();
@@ -80,20 +82,20 @@ describe('theme and text size keep the current view (audit F19)', () => {
     assert.ok(!/3\.4/.test(before.url), 'a student\'s own GPA never goes in the URL');
     assert.deepEqual(before.legend, ['Accepted']);
     assert.deepEqual(before.chips, ['CSUs', 'GPA 3.10 to 3.70'], 'the kind of school is a chip too');
-    await p.click('#theme-toggle');
+    await display(p, '#theme-toggle');
     assert.deepEqual(await snap(), before);
-    await p.click('#text-bigger');
+    await display(p, '#text-bigger');
     assert.deepEqual(await snap(), before);
-    await p.click('#text-smaller');
-    await p.click('#text-smaller');
+    await display(p, '#text-smaller');
+    await display(p, '#text-smaller');
     assert.deepEqual(await snap(), before);
     await p.context().close();
   });
 
   test('theme and text size keep the existing preference keys', async () => {
     const p = await page();
-    await p.click('#theme-toggle');
-    await p.click('#text-bigger');
+    await display(p, '#theme-toggle');
+    await display(p, '#text-bigger');
     const ls = await p.evaluate(() => ({ ...localStorage }));
     assert.equal(ls.cr_theme, 'dark');
     assert.equal(ls.cr_textsize, '1.3');
@@ -684,7 +686,7 @@ describe('first paint', () => {
     const p = await ctx.newPage();
     await p.goto(h.baseUrl + '/');
     assert.equal(await p.getAttribute('html', 'data-theme'), 'dark');
-    await p.click('#theme-toggle');
+    await display(p, '#theme-toggle');
     await p.reload();
     assert.equal(await p.getAttribute('html', 'data-theme'), 'light');
     await ctx.close();
@@ -836,7 +838,9 @@ describe('layout', () => {
       const p = await page({ viewport: { width, height: 800 } });
       const overflow = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.equal(await overflow(), 0, 'results page overflows');
-      await p.click('#compare-open');
+      // On a phone, Compare starts from a college's details (since Dec 6).
+      if (await p.isVisible('#compare-open')) await p.click('#compare-open');
+      else { await p.click('#chart-main .c-row[data-kind="college"] .c-name'); await p.click('#college-modal [data-compare-with]'); }
       await p.selectOption('#cmp-a', LONG_NAME);
       await p.selectOption('#cmp-b', "Saint Mary's College of California");
       await p.selectOption('#cmp-c', 'Texas A&M');
@@ -1214,7 +1218,7 @@ describe('design system pass (Dec 2026)', () => {
   test('the theme switch says whether dark is on; no tabular figures in decimals', async () => {
     const p = await page();
     assert.equal(await p.getAttribute('#theme-toggle', 'aria-pressed'), 'false');
-    await p.click('#theme-toggle');
+    await display(p, '#theme-toggle');
     assert.equal(await p.getAttribute('#theme-toggle', 'aria-pressed'), 'true');
     assert.equal(await p.$eval('meta[name="theme-color"]', m => m.content), '#13120f');
     // Schibsted's tabular period is full width ("3 . 5"); keep it off axis labels.
