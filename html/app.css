@@ -466,11 +466,10 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .e-gh { display: inline-flex; align-items: baseline; gap: .4rem; font-size: var(--t-sm); font-weight: 500; color: var(--text-2); white-space: nowrap; }
 .e-gh .d-icon { align-self: center; transform: none; }
 .e-gh .n { margin-left: .1rem; }
-.entry-decisions { list-style: none; display: flex; flex-wrap: wrap; gap: .15rem 0; font-size: var(--t-md); }
+.entry-decisions { list-style: none; display: flex; flex-wrap: wrap; gap: .15rem 1.1rem; font-size: var(--t-md); }
 .entry-decisions li { display: inline; }
 /* Short names ("UCLA") still make a 24px target (WCAG 2.5.8). */
-.entry-decisions .e-col { display: inline-block; min-height: max(24px, 1.5rem); min-width: 24px; vertical-align: middle; }
-.entry-decisions li:not(:last-child)::after { content: '·'; margin: 0 .5rem; color: var(--border-2); }
+.entry-decisions .e-col { padding-block: .2em; }
 .entry-decisions small { color: var(--text-3); }
 .is-going .e-col { font-weight: 600; }
 .entry-ecs { margin-top: .3rem; font-size: var(--t-md); color: var(--text-2); }
