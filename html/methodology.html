@@ -45,20 +45,20 @@
       <tr><td>Got into at least one</td><td>Students</td><td>Groups with at least one "Accepted" in the current view.</td></tr>
       <tr><td>Four-year colleges said yes to</td><td>Applications</td><td>Accepted ÷ (accepted + rejected), at four-year colleges. Waitlisted and pending decisions are counted beside it, not in it. Community colleges are left out because they admit everyone; trade schools and entries with no college aren't counted either.</td></tr>
       <tr><td>Average unweighted GPA</td><td>Students</td><td>One value per group. Groups without one are left out.</td></tr>
-      <tr><td>Marks at the top of the page</td><td>Applications</td><td>Every reported decision, one mark each. Entries with no college ("None") are left out of the marks, the chart and the statistics.</td></tr>
-      <tr><td>Chart and college details: admitted</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) for that college, with waitlisted and pending decisions shown separately. With the SAT axis, the chart plots only students who reported an SAT score.</td></tr>
+      <tr><td>Chart and college details: admitted</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) for that college, with waitlisted and pending decisions shown separately. In the chart, acceptances stack above the line and every other answer below it. With the SAT axis, the chart plots only students who reported an SAT score.</td></tr>
       <tr><td>Compare</td><td>Applications</td><td>Same as college details, plus ranges over accepted applications only.</td></tr>
-      <tr><td>Where did people go?</td><td>Students</td><td>Students reporting "enrolling" at each type of school. If nobody in the view has marked enrolling, acceptances are used instead, and the heading says so.</td></tr>
-      <tr><td>GPA range by destination</td><td>Applications</td><td>Middle half (25th–75th percentile) and median unweighted GPA of the rows behind "Where did people go?". Only shown with five or more values.</td></tr>
-      <tr><td>Four-year admissions by weighted GPA</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) in each GPA band at non-open-admission colleges.</td></tr>
-      <tr><td>Early vs Regular</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) at non-open-admission colleges, by EA/ED vs RD. Entries marked “Not sure” are left out. Before December 5, 2026 the form preselected Regular Decision, so some older RD entries may be students who skipped the question.</td></tr>
-      <tr><td>Most applied schools</td><td>Applications</td><td>Colleges with two or more reported decisions, spelling variants grouped. Shows how many applied and accepted ÷ (accepted + rejected).</td></tr>
-      <tr><td>Popular majors</td><td>Students</td><td>Intended major, one per group, ignoring capitals and punctuation.</td></tr>
+      <tr><td>Where are students enrolling?</td><td>Students</td><td>Only students who marked a college as the one they're enrolling at. There is no fallback to acceptances.</td></tr>
+      <tr><td>Got into at least one</td><td>Students</td><td>Of the students who applied to a kind of school, how many have at least one acceptance there.</td></tr>
+      <tr><td>Most applied to</td><td>Students</td><td>Colleges two or more students applied to, spelling variants grouped, split into yes, no, and waitlisted or pending.</td></tr>
+      <tr><td>Unweighted GPA of admitted students</td><td>Students</td><td>One mark per admitted student per kind of school. From 10 students, the middle half (25th–75th percentile) and the median.</td></tr>
+      <tr><td>Four-year admissions by unweighted GPA, and early vs regular</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) at four-year colleges, in each band. Entries marked “Not sure” are left out of early vs regular. Before December 5, 2026 the form preselected Regular Decision, so some older RD entries may be students who skipped the question.</td></tr>
+      <tr><td>Intended majors</td><td>Students</td><td>Intended major, one per student, ignoring capitals and punctuation.</td></tr>
     </tbody>
   </table>
   </div>
 
-  <p><strong>Percentages need at least five.</strong> Groups smaller than five show counts only ("2 of 3"), because a percentage from so few says almost nothing. This is about clarity; it is not a privacy protection, since individual entries are public anyway.</p>
+  <p><strong>Percentages need at least five students.</strong> Groups smaller than five show counts only ("2 of 3"), because a percentage from so few says almost nothing. Students are counted by how much evidence they add: seventeen decisions from one student count as one student, not seventeen. This is about clarity; it is not a privacy protection, since individual entries are public anyway.</p>
+  <p><strong>Five is a floor, not proof.</strong> From 5 up to 30 students, a percentage also shows the range it could be from chance alone (“4 of 5 (80%), could be 38–96%”), drawn as a bracket over the bar. That's a 95% Wilson interval with the number of students as its sample size. It only covers chance; it can't correct for which students chose to share, so the real uncertainty is larger.</p>
 
   <h2 id="outcomes">Waitlists, pending decisions and missing values</h2>
   <ul>
@@ -89,9 +89,8 @@
 
   <h2 id="filters">Which controls change what</h2>
   <ul>
-    <li><strong>Detail</strong> (Simple, More, Everything): changes how much is shown, not what is counted. Simple groups colleges by type; tap a type to split it into its colleges. Moving to a simpler level clears any filter whose control is no longer shown.</li>
-    <li><strong>School category</strong> (UCs, CSUs, …) and <strong>Students like you</strong> (GPA, weighted GPA, SAT, major, or dragging "You" along the chart; weighted and unweighted replace each other): change everything in Colleges, Numbers and Students. In the chart, students outside the range stay as faint marks and aren't counted.</li>
-    <li><strong>Colleges:</strong> GPA / Weighted / SAT, Sort, Saved, Find a college and the decision buttons change the chart and its table only. "Typical" is the median of the students shown. Picking a decision lists just the colleges that have one.</li>
+    <li><strong>School category</strong> (UCs, CSUs, …) and <strong>Students like you</strong> (GPA, weighted GPA, SAT, major, or dragging "You" along the chart; weighted and unweighted replace each other): change everything in Colleges, Statistics and Students. In the chart, students outside the range stay as faint marks and aren't counted.</li>
+    <li><strong>Colleges:</strong> GPA / Weighted / SAT, Sort, Saved, Find a college and the decision buttons change the chart and its table only. Picking a decision in the key lists just the colleges that have one.</li>
     <li><strong>Students:</strong> Sort, Applied to, the buttons and the search change the student list only. Students who didn't report a value go last when sorting by it. The search looks at majors and colleges. Class rank and extracurriculars can't be sorted or searched, so the list isn't a way to look up one classmate.</li>
     <li>Long lists are folded at first; "Show more" lists the rest. That's for length, not privacy.</li>
     <li>What you type into Students like you, and the colleges you save, stay in your browser. They aren't sent anywhere or put in the page's address.</li>

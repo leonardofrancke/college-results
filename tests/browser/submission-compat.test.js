@@ -27,6 +27,16 @@ const EXPECTED_COLLEGES = [
   { decision_type: 'EA', school_type: 'Community', enrolling: null, scholarship: 'yes', college_name: 'Gavilan', decision: 'Rejected' },
 ];
 
+// Since 2026-12-06 colleges are added with a one-line composer, and each
+// finished row folds to a one-line summary whose fields open with Edit. The
+// rows themselves (addCollege, submitForm) are unchanged, so these tests still
+// fill them directly: openRows opens every row the way Edit does, and addRow
+// adds a blank one the way "+ Add another college" did. The composer's own
+// test below checks it sends exactly the same payload.
+const openRows = p => p.evaluate(() => document.querySelectorAll('#college-inputs .college-row').forEach(r => openRowEdit(r, false)));
+const addRow = p => p.evaluate(() => { addCollege(); openRowEdit(document.querySelector('#college-inputs .college-row:last-child'), false); });
+const rowsReady = async p => { await p.waitForSelector('#cn-0', { state: 'attached' }); await openRows(p); };
+
 async function driveForm(p) {
   await p.fill('#f-gpa', '3.6');
   await p.fill('#f-gpa-w', '4.1');
@@ -42,6 +52,7 @@ async function driveForm(p) {
   // Since 2026-12-05: how many colleges they applied to, and per-college
   // extras live under "Optional details".
   await p.fill('#f-apps', '3');
+  await rowsReady(p);
   await p.fill('#cn-0', 'UC Davis');
   await p.keyboard.press('Tab'); await p.waitForTimeout(400);
   // Since 2026-12-04 a new row starts with no decision, so it has to be picked.
@@ -50,7 +61,7 @@ async function driveForm(p) {
   await p.selectOption('#cat-0', 'RD');
   await p.click('#cr-0 .college-more summary');
   await p.check('#en-0');
-  await p.click('.add-college-btn');
+  await addRow(p);
   await p.fill('#cn-1', 'Gavilan');
   await p.keyboard.press('Tab'); await p.waitForTimeout(400);
   await p.selectOption('#cd-1', 'Rejected');
@@ -82,7 +93,7 @@ test('submit payload, endpoints and storage keys are unchanged', async () => {
   });
 
   await p.goto(h.baseUrl + '/?page=submit');
-  await p.waitForSelector('#cn-0');
+  await rowsReady(p);
   assert.equal(await p.textContent('#submit-btn'), 'Submit');
   await driveForm(p);
   await p.waitForFunction(() => localStorage.getItem('cr_submitted') === '1');
@@ -125,7 +136,7 @@ test('empty-form validation path is unchanged (no request is sent)', async () =>
   let posts = 0;
   await p.route('**/api/submissions', r => { if (r.request().method() === 'POST') posts++; r.continue(); });
   await p.goto(h.baseUrl + '/?page=submit');
-  await p.waitForSelector('#cn-0');
+  await rowsReady(p);
   p.on('dialog', d => { throw new Error('unexpected dialog: ' + d.message()); });
   await p.click('#submit-btn');
   // Since 2026-12-05 errors are on the page: a focused summary linking to each field.
@@ -151,7 +162,7 @@ test('a college row starts with no decision and cannot be sent without one', asy
   let posts = 0;
   await p.route('**/api/submissions', r => { if (r.request().method() === 'POST') posts++; r.continue(); });
   await p.goto(h.baseUrl + '/?page=submit');
-  await p.waitForSelector('#cn-0');
+  await rowsReady(p);
   assert.equal(await p.inputValue('#cd-0'), '', 'no decision preselected');
   await p.fill('#f-gpa', '3.6');
   await p.fill('#f-gpa-w', '4.1');
@@ -166,7 +177,7 @@ test('a college row starts with no decision and cannot be sent without one', asy
   await p.click('#submit-btn');
   assert.deepEqual(await errors(), ['SAT score must be between 400 and 1600.']);
   await p.fill('#f-sat', '');
-  await p.click('.add-college-btn');
+  await addRow(p);
   await p.fill('#cn-1', 'uc davis');
   await p.selectOption('#cd-1', 'Rejected');
   await p.fill('#f-apps', '1');
@@ -180,12 +191,12 @@ test('the same college under another name is caught on the second card', async (
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   await p.goto(h.baseUrl + '/?page=submit');
-  await p.waitForSelector('#cn-0');
+  await rowsReady(p);
   await p.fill('#f-gpa', '3.6');
   await p.fill('#f-gpa-w', '4.1');
   await p.fill('#cn-0', 'SJSU');
   await p.selectOption('#cd-0', 'Accepted');
-  await p.click('.add-college-btn');
+  await addRow(p);
   await p.fill('#cn-1', 'San Jose State');
   await p.selectOption('#cd-1', 'Rejected');
   await p.check('#f-consent');
@@ -206,7 +217,7 @@ test('the form leads with every college; the round starts as Not sure and is sen
     r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"inserted":1}' });
   });
   await p.goto(h.baseUrl + '/?page=submit');
-  await p.waitForSelector('#cn-0');
+  await rowsReady(p);
   assert.equal(await p.textContent('.form-lead'), 'Add every college you applied to *');
   const top = sel => p.$eval(sel, e => e.getBoundingClientRect().top);
   assert.ok(await top('#cr-0') < 844, 'first college card on the first screen');
@@ -229,10 +240,10 @@ test('progress counts different colleges, not rows', async () => {
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   await p.goto(h.baseUrl + '/?page=submit');
-  await p.waitForSelector('#cn-0');
+  await rowsReady(p);
   await p.fill('#f-apps', '2');
   await p.fill('#cn-0', 'SJSU');
-  await p.click('.add-college-btn');
+  await addRow(p);
   await p.fill('#cn-1', 'San Jose State');
   assert.equal(await p.textContent('#apps-progress'), '1 of 2 entered. One college is listed twice.');
   await p.fill('#cn-1', 'UC Davis');
@@ -251,7 +262,8 @@ test('an unsaved draft survives leaving the form and coming back', async () => {
   assert.equal(gets, 1);
   assert.equal(await p.isVisible('#draft-note'), false);
   await p.fill('#f-gpa', '3.9');
-  await p.click('.add-college-btn');
+  await openRows(p);
+  await addRow(p);
   await p.fill('#cn-1', 'UC Davis');
   await p.click('#nav-results');
   await p.waitForSelector('#page-results.active');
@@ -281,8 +293,8 @@ test('college cards: numbered, keyboard suggestions, details summary and progres
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const p = await ctx.newPage();
   await p.goto(h.baseUrl + '/?page=submit');
-  await p.waitForSelector('#cn-0');
-  await p.click('.add-college-btn');
+  await rowsReady(p);
+  await addRow(p);
   assert.deepEqual(await p.$$eval('.college-num', n => n.map(x => x.textContent)), ['College 1', 'College 2']);
   assert.equal(await p.$eval('#cd-1', e => e.labels[0].textContent), 'Decision');
   assert.equal(await p.$eval('#cat-1', e => e.labels[0].textContent), 'Application round');
@@ -310,6 +322,64 @@ test('college cards: numbered, keyboard suggestions, details summary and progres
   await p.waitForFunction(() => document.querySelectorAll('.college-row').length === 1);
   assert.deepEqual(await p.$$eval('.college-num', n => n.map(x => x.textContent)), ['College 1']);
   assert.equal(await p.textContent('#apps-progress'), '1 of 9 entered. You can submit now and add the rest when decisions arrive.');
+  await ctx.close();
+});
+
+test('the composer sends exactly what the rows send', async () => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  await ctx.addInitScript(sid => { localStorage.setItem('cr_sid', sid); }, SID);
+  const p = await ctx.newPage();
+  let posted = null;
+  await p.route(`**/api/submissions/${SID}`, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await p.route('**/api/submissions', r => {
+    if (r.request().method() !== 'POST') return r.continue();
+    posted = r.request().postDataJSON();
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, inserted: posted.colleges.length }) });
+  });
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cmp-name');
+  await p.fill('#f-gpa', '3.6'); await p.fill('#f-gpa-w', '4.1'); await p.fill('#f-sat', '1250'); await p.fill('#f-rank', '40');
+  await p.selectOption('#f-essay', '3'); await p.fill('#f-major', 'Biology'); await p.keyboard.press('Tab'); await p.waitForTimeout(400);
+  await p.fill('#f-ecs', 'Synthetic robotics club\nChoir'); await p.check('#f-first-gen'); await p.fill('#f-apps', '3');
+  // Keyboard: type, Enter takes the sure match, a number picks the decision.
+  await p.click('#cmp-name'); await p.keyboard.type('UC Davis'); await p.keyboard.press('Enter');
+  await p.keyboard.press('1'); await p.selectOption('#cmp-round', 'RD'); await p.click('#cmp-add');
+  // Escape keeps the name as typed rather than the suggested "Gavilan College".
+  await p.click('#cmp-name'); await p.keyboard.type('Gavilan'); await p.keyboard.press('Escape'); await p.keyboard.press('Enter');
+  await p.keyboard.press('3'); await p.selectOption('#cmp-round', 'EA'); await p.click('#cmp-add');
+  assert.equal(await p.textContent('#cmp-tally'), '2 colleges: 1 accepted, 1 rejected');
+  assert.equal(await p.isVisible('#cn-0'), false, 'added colleges fold to one line');
+  // The same college under another name is refused, with a way to edit it.
+  await p.click('#cmp-name'); await p.keyboard.type('UC Davis'); await p.keyboard.press('Escape'); await p.keyboard.press('Enter'); await p.keyboard.press('2'); await p.keyboard.press('Enter');
+  assert.match(await p.textContent('#cmp-msg'), /^UC Davis is already on your list/);
+  await p.fill('#cmp-name', '');
+  // Extras live behind Edit.
+  await p.click('#cr-0 [data-cr="edit"]'); await p.$eval('#cr-0 .college-more', d => { d.open = true; }); await p.check('#en-0'); await p.click('#cr-0 .cr-done');
+  await p.click('#cr-1 [data-cr="edit"]'); assert.equal(await p.inputValue('#st-1'), 'Community');
+  await p.$eval('#cr-1 .college-more', d => { d.open = true; }); await p.check('#sc-1'); await p.click('#cr-1 .cr-done');
+  assert.equal(await p.textContent('#cr-0 .cr-name small'), 'Regular Decision · Enrolling');
+  await p.check('#f-consent'); await p.click('#submit-btn');
+  await p.waitForFunction(() => localStorage.getItem('cr_submitted') === '1');
+  posted.colleges.forEach((row, i) => assert.deepEqual(row, { ...EXPECTED_ROW, ...EXPECTED_COLLEGES[i], session_id: SID }));
+  assert.equal(await p.evaluate(() => localStorage.getItem('cr_form_draft')), null, 'saving clears the draft');
+  await ctx.close();
+});
+
+test('a pending college can be updated in one tap, and an interrupted list comes back', async () => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  const p = await ctx.newPage();
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cmp-name');
+  for (const [name, key] of [['UC Davis', '4'], ['UC Irvine', '1']]) { await p.click('#cmp-name'); await p.keyboard.type(name); await p.keyboard.press('Enter'); await p.keyboard.press(key); await p.keyboard.press('Enter'); }
+  await p.click('#cr-0 .cr-quick [data-cr="Waitlisted"]');
+  assert.equal(await p.inputValue('#cd-0'), 'Waitlisted');
+  assert.equal(await p.$('#cr-0 .cr-quick'), null, 'no longer pending');
+  await p.waitForTimeout(700);
+  await p.reload();
+  await p.waitForSelector('#draft-note:not([hidden])');
+  assert.match(await p.textContent('#draft-note'), /unsaved changes .* \(2 colleges\)/);
+  await p.click('[data-draft="restore"]');
+  assert.deepEqual(await p.$$eval('#college-inputs .college-row', rs => rs.map(r => r.querySelector('[id^=cn-]').value + ':' + r.querySelector('[id^=cd-]').value)), ['UC Davis:Waitlisted', 'UC Irvine:Accepted']);
   await ctx.close();
 });
 

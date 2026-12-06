@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=a6d293b6" rel="stylesheet">
+<link href="/app.css?v=01c586b7" rel="stylesheet">
 <script src="/boot.js?v=79f02bd6"></script>
 </head>
 <body>
@@ -205,7 +205,7 @@
           <div id="chart-main" role="group" aria-labelledby="chart-heading" aria-describedby="chart-instructions"></div>
           <div class="chart-foot" id="chart-foot" hidden>
             <button type="button" class="btn-quiet" id="chart-more" aria-controls="chart-main" hidden></button>
-            <p class="scope-note chart-note">Each dot is one college's answer to one student. Where a college has 5 or more acceptances, a soft line runs from the lowest to the highest GPA that got in; it's left off open-admission colleges. “Yes · No” counts acceptances and rejections only; waitlists and pending decisions aren't final, so they're left out. These are counts of what students shared, not admission rates. Sorting by GPA or SAT goes by the middle student.</p>
+            <p class="scope-note chart-note">Each dot is one college's answer to one student. Acceptances stack above the line; rejections, then waitlists, then pending decisions hang below it, so a taller stack means more students at that grade. Where a college has 5 or more acceptances, a soft band on the line runs from the lowest to the highest GPA that got in; it's left off open-admission colleges. “Yes · No” counts acceptances and rejections only; waitlists and pending decisions aren't final, so they're left out. These are counts of what students shared, not admission rates. Sorting by GPA or SAT goes by the middle student.</p>
             <details class="chart-table-wrap" id="chart-table-wrap">
               <summary>View as a table</summary>
               <div class="chart-table-scroll" id="chart-table" tabindex="0" role="region" aria-label="Chart as a table"></div>
@@ -245,7 +245,7 @@
             <input class="field-box" id="stu-find" type="search" placeholder="Find a major or college" autocomplete="off">
           </div>
           <div class="stu-flags" id="stu-flags" role="group" aria-label="Show only students who"><button type="button" class="chip" data-flag="no" aria-pressed="false">Got a no<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="waitlist" aria-pressed="false">Waitlisted<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="scholarship" aria-pressed="false">Scholarship<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="first" aria-pressed="false">First-gen<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="sport" aria-pressed="false">Recruited<span class="n" aria-hidden="true"></span></button><button type="button" class="chip" data-flag="sat" aria-pressed="false">Has an SAT<span class="n" aria-hidden="true"></span></button><button type="button" class="btn-link" id="stu-clear" data-action="stu-clear" hidden>Clear</button></div>
-          <div class="e-head" id="e-head" role="group" aria-label="Sort students"><button type="button" data-sort="gpa" aria-pressed="false">GPA</button><button type="button" data-sort="weighted" aria-pressed="false">Weighted</button><button type="button" data-sort="sat" aria-pressed="false">SAT</button><button type="button" data-sort="major" aria-pressed="false">Major</button><div class="e-head-decs" aria-hidden="true"><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" class="d-Accepted"/></svg>Accepted</span><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><path d="M7,1.25L12.75,10.75L1.25,10.75Z" class="d-Waitlisted"/></svg>Waitlisted</span><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><path d="M2.5,2.5H11.5V11.5H2.5Z" class="d-Rejected"/></svg>Rejected</span><span><svg class="d-icon" width="12" height="12" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.3" class="d-Pending"/></svg>Pending</span></div></div>
+          <div class="e-head" id="e-head" role="group" aria-label="Sort students"><button type="button" data-sort="gpa" aria-pressed="false">GPA</button><button type="button" data-sort="weighted" aria-pressed="false">Weighted</button><button type="button" data-sort="sat" aria-pressed="false">SAT</button><button type="button" data-sort="major" aria-pressed="false">Major</button><span class="e-head-cols" aria-hidden="true">Colleges, by decision</span></div>
           <div class="entries" id="entries" role="list"></div>
           <button type="button" class="btn-quiet" id="entries-more" hidden></button>
           <div class="sr-only" id="entries-status" role="status" aria-live="polite"></div>
@@ -381,7 +381,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=536e56b1"></script>
+<script src="/app.js?v=a909a4ed"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">

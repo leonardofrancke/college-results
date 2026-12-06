@@ -56,7 +56,13 @@ for (const theme of ['light', 'dark']) {
     await p.locator('.is-type .c-name').first().click();
     v.push(...await scan(p, [['#page-results']]));
     await p.click('#nav-submit');
-    await p.waitForSelector('#page-submit.active #cn-0');
+    await p.waitForSelector('#page-submit.active #cmp-name');
+    v.push(...await scan(p, [['#page-submit']]));
+    // The composer with folded rows, a pending one (quick update buttons), a
+    // duplicate message, and one row open for editing.
+    for (const [name, key] of [['UC Davis', '1'], ['UC Irvine', '4']]) { await p.click('#cmp-name'); await p.keyboard.type(name); await p.keyboard.press('Enter'); await p.keyboard.press(key); await p.keyboard.press('Enter'); }
+    await p.click('#cmp-name'); await p.keyboard.type('ucd'); await p.keyboard.press('Enter'); await p.keyboard.press('2'); await p.keyboard.press('Enter');
+    await p.click('#cr-0 [data-cr="edit"]');
     v.push(...await scan(p, [['#page-submit']]));
     assert.deepEqual(v, []);
     await ctx.close();

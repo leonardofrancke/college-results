@@ -367,7 +367,8 @@ describe('sorting and finding', () => {
   });
 
 
-  const col = (p, n) => p.$$eval(`.entry-card > :nth-child(${n})`, c => c.map(x => parseFloat(x.textContent.replace(/[^\d.]/g, ''))));
+  // Each profile's numbers, by column: GPA, Weighted, SAT (blank shows "–").
+  const col = (p, n) => p.$$eval('.entry-card', (c, n) => c.map(x => { const b = x.querySelectorAll('.e-nums .e-num b')[n - 1]; return b ? parseFloat(b.textContent.replace(/[^\d.]/g, '')) : NaN; }), n);
   test('students sort by each column, both ways, with blanks last; the URL keeps it', async () => {
     const p = await page({ path: '/?view=students' });
     await p.click('#entries-more'); await p.click('#entries-more');
@@ -609,8 +610,9 @@ describe('audit 2026-11-25', () => {
 
   test('trade schools are left out of in or out of California', async () => {
     const p = await open([row(1, 'UC Davis'), row(2, 'Pipe trading center', { school_type: 'Trade' })]);
+    // Under five students a row gives its count and says it's too few to chart.
     const t = await p.$$eval('.stat-block', b => b.find(x => /California/.test(x.querySelector('h4').textContent)).textContent);
-    assert.match(t, /In California1/); assert.match(t, /Out of state0/);
+    assert.match(t, /In California(Too few students to chart)?1/); assert.match(t, /Out of state(Too few students to chart)?0/);
     await p.context().close();
   });
 
@@ -1007,11 +1009,13 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
     const p = await page();
     const names = await p.$$eval('#chart-main .c-row[data-kind="college"] .c-name > span', n => n.map(x => x.textContent));
     await p.click('#chart-main .c-row[data-kind="college"] .c-name');
-    const lead = await p.textContent('#college-modal-content .modal-lead');
-    assert.match(lead, /^\d+ reports? · \d+ (accepted|waitlisted|rejected|pending)/, lead);
-    const n = +lead.match(/^(\d+)/)[1];
-    const parts = [...lead.matchAll(/· (\d+) /g)].reduce((s, m) => s + +m[1], 0);
-    assert.equal(parts, n, 'the parts add up to the reports');
+    // Since Dec 6: "N reports" over four figures, one per outcome, in order.
+    const sub = await p.textContent('#college-modal-content .modal-sub');
+    assert.match(sub, /^\d+ reports? from Live Oak students/, sub);
+    const n = +sub.match(/^(\d+)/)[1];
+    const figs = await p.$$eval('#college-modal-content .md-fig', f => f.map(x => [x.querySelector('span').textContent, +x.querySelector('b').textContent.replace(/,/g, '')]));
+    assert.deepEqual(figs.map(f => f[0]), ['accepted', 'waitlisted', 'rejected', 'pending']);
+    assert.equal(figs.reduce((s, f) => s + f[1], 0), n, 'the parts add up to the reports');
     assert.match(await p.textContent('#college-modal-content .modal-rate'), /admitted among final decisions|No final decisions yet|^Open admission/);
     assert.ok(names.length);
     await p.context().close();
@@ -1061,10 +1065,9 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
     const p = await page({ path: '/?q=sjsu' });
     await p.click('#chart-main .c-row:not(.c-axis) .c-name');
     await p.waitForSelector('#college-modal.open');
-    const lead = await p.textContent('.modal-lead');
-    const total = +lead.match(/^(\d+) report/)[1];
+    const total = +(await p.textContent('#college-modal-content .modal-sub')).match(/^(\d+) report/)[1];
     assert.equal(await p.$$eval('.decision-list tbody tr', r => r.length), total, 'one line per report');
-    const accepted = +(lead.match(/(\d+) accepted/) || [0, 0])[1];
+    const accepted = +(await p.textContent('#college-modal-content .md-fig b'));
     for (const n of await p.$$eval('.mini-table td.n', t => t.map(x => x.textContent))) assert.match(n, new RegExp(`^\\d+ of ${accepted}$`));
     assert.deepEqual(p.errors, []);
     await p.context().close();
@@ -1117,13 +1120,20 @@ describe('Chart / Table and one suggestion per college (Dec 5 review, second pas
 
   test('form suggestions offer each college once', async () => {
     const p = await page({ path: '/?page=submit', wait: false });
-    await p.waitForSelector('#cn-0');
+    await p.waitForSelector('#cn-0', { state: 'attached' });
     await p.waitForFunction(() => allData.length > 0);
     const keys = await p.evaluate(() => getKnownColleges().map(canonKey));
     assert.equal(new Set(keys).size, keys.length);
+    // The row's own field (opened as Edit does) and the composer both list it once.
+    await p.evaluate(() => openRowEdit(document.getElementById('cr-0'), false));
     await p.fill('#cn-0', 'monterey');
     const sug = await p.$$eval('#sug-0 .sug-item', s => s.map(x => x.textContent));
     assert.equal(sug.filter(x => /monterey bay|csumb/i.test(x)).length, 1, sug.join(', '));
+    await p.fill('#cmp-name', 'monterey');
+    const cmp = await p.$$eval('#cmp-sug [role="option"]', s => s.map(x => x.textContent));
+    assert.equal(cmp.filter(x => /monterey bay|csumb/i.test(x)).length, 1, cmp.join(', '));
+    const keys2 = await p.evaluate(() => composerColleges().map(canonKey));
+    assert.equal(new Set(keys2).size, keys2.length);
     await p.context().close();
   });
 });
@@ -1189,7 +1199,7 @@ describe('design system pass (Dec 2026)', () => {
 
   test('the phone tab bar has height, and focused fields are not hidden under it', async () => {
     const p = await page({ path: '/?page=submit', viewport: { width: 390, height: 844 }, wait: false });
-    await p.waitForSelector('#cn-0');
+    await p.waitForSelector('#cmp-name');
     const bar = await p.$eval('.views', e => e.getBoundingClientRect().height);
     assert.ok(bar >= 48, 'bar height ' + bar);
     const pad = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));
@@ -1234,18 +1244,28 @@ describe('design system pass (Dec 2026)', () => {
 });
 
 describe('redesign 2026-12: decision sheet and display names', () => {
-  test('every student shows the four outcomes in the same order; empty ones fold on phones', async () => {
-    const wide = await page({ path: '/?view=students' });
-    const orders = await wide.$$eval('.entry-card', cards => cards.map(c => [...c.querySelectorAll('.e-grp')].slice(0, 4).map(g => g.dataset.d).join()));
-    assert.ok(orders.length && orders.every(o => o === 'Accepted,Waitlisted,Rejected,Pending'), orders.join(' | '));
-    assert.ok(await wide.isVisible('.e-head-decs'), 'outcome columns are labelled once on wide screens');
-    await wide.context().close();
-    const narrow = await page({ path: '/?view=students', viewport: { width: 390, height: 844 } });
-    assert.equal(await narrow.isVisible('.e-head'), false);
-    const shownEmpty = await narrow.$$eval('.e-grp.is-empty', g => g.filter(x => getComputedStyle(x).display !== 'none').length);
-    assert.equal(shownEmpty, 0, 'empty outcomes are hidden on a phone');
-    assert.ok(await narrow.$$eval('.e-grp:not(.is-empty) .e-gh', h => h.length && h.every(x => x.offsetParent !== null)), 'each group says its outcome on a phone');
-    await narrow.context().close();
+  // Since Dec 6 a profile lists its colleges outcome first (adaptive, not four
+  // fixed columns): acceptances, then waitlists, rejections, pending, with the
+  // college a student is enrolling at leading its group.
+  test('every student lists colleges by outcome, with a tally that adds up', async () => {
+    const ORDER = ['Accepted', 'Waitlisted', 'Rejected', 'Pending'];
+    for (const viewport of [undefined, { width: 390, height: 844 }]) {
+      const p = await page({ path: '/?view=students', viewport });
+      const cards = await p.$$eval('.entry-card', cs => cs.map(c => ({
+        d: [...c.querySelectorAll('.e-list li')].map(li => li.dataset.d),
+        shown: [...c.querySelectorAll('.e-list li')].every(li => li.offsetParent !== null),
+        tally: [...c.querySelectorAll('.e-tally .e-t')].reduce((s, t) => s + (parseInt(t.textContent) || 0), 0),
+      })));
+      assert.ok(cards.length);
+      cards.forEach(c => {
+        const idx = c.d.map(d => ORDER.indexOf(d));
+        assert.deepEqual(idx, [...idx].sort((a, b) => a - b), c.d.join());
+        assert.equal(c.tally, c.d.length, 'tally counts every college');
+        assert.ok(c.shown, 'every college is visible');
+      });
+      assert.equal(await p.isVisible('.e-head'), !viewport, 'column labels only on wide screens');
+      await p.context().close();
+    }
   });
 
   test('a merged college is shown by its full known name, not an abbreviation or misspelling', async () => {
