@@ -52,7 +52,7 @@ describe('theme and text size keep the current view (audit F19)', () => {
     await display(p, '#theme-toggle');
     assert.equal(await p.getAttribute('html', 'data-theme'), 'dark');
     assert.equal(await statsText(p), ucStats, 'statistics changed when only the theme changed');
-    assert.equal(await p.textContent('#stats-heading'), 'Statistics: UCs');
+    assert.equal(await p.textContent('#stats-heading'), 'At a glance: UCs');
     await display(p, '#theme-toggle');
     assert.equal(await statsText(p), ucStats);
     assert.deepEqual(p.errors, []);
@@ -374,11 +374,11 @@ describe('sorting and finding', () => {
   test('students sort by each column, both ways, with blanks last; the URL keeps it', async () => {
     const p = await page({ path: '/?view=students' });
     await p.click('#entries-more'); await p.click('#entries-more');
-    await p.click('[data-sort="gpa"]');
+    await p.selectOption('#stu-sort', 'gpa');
     let v = await col(p, 1);
     assert.deepEqual(v, [...v].sort((a, b) => b - a));
-    assert.match(await p.getAttribute('[data-sort="gpa"]', 'aria-label'), /^GPA, sort by GPA, highest first$/);
-    await p.click('[data-sort="gpa"]');
+    assert.equal(await p.textContent('#stu-dir'), 'Highest first');
+    await p.click('#stu-dir');
     v = await col(p, 1);
     assert.deepEqual(v, [...v].sort((a, b) => a - b));
     assert.equal(new URL(p.url()).search, '?view=students&by=gpa&dir=asc');
@@ -387,8 +387,8 @@ describe('sorting and finding', () => {
     assert.deepEqual(await col(p, 1), v.slice(0, 10));
     for (const dir of ['desc', 'asc']) {
       await p.selectOption('#stu-sort', 'shared');
-      await p.click('[data-sort="sat"]');
-      if (dir === 'asc') await p.click('[data-sort="sat"]');
+      await p.selectOption('#stu-sort', 'sat');
+      if (dir === 'asc') await p.click('#stu-dir');
       for (let i = 0; i < 5 && await p.isVisible('#entries-more'); i++) await p.click('#entries-more');
       const all = await col(p, 3), known = all.filter(x => !isNaN(x));
       assert.ok(known.length && known.length < all.length, 'fixture has students with and without an SAT');
@@ -924,7 +924,7 @@ describe('URL state and Back/Forward', () => {
     assert.equal(new URL(p.url()).searchParams.get('schools'), 'UCs');
     assert.equal(await p.getAttribute('[data-schools="Trade"]', 'aria-pressed'), 'false');
     assert.ok(await p.$('#chart-main svg'), 'UC chart shown again');
-    assert.equal(await p.textContent('#stats-heading'), 'Statistics: UCs');
+    assert.equal(await p.textContent('#stats-heading'), 'At a glance: UCs');
     assert.equal(await p.textContent('#page-meta'), 'Class of 2026, UCs');
     const p2 = await page({ path: '/?college=UC%20Davis' });
     await p2.waitForSelector('#college-modal.open');
@@ -967,7 +967,7 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
     assert.match(await line.textContent(), /\d+ students? who applied to a top-20 college · shared voluntarily/);
     const n = +(await line.textContent()).match(/(\d+) student/)[1];
     assert.equal(/Too few reports to draw a conclusion/.test(await line.textContent()), n < 5);
-    assert.match(await p.textContent('#lede'), /^Where Live Oak students applied .* shared voluntarily by \d+ students? .*not anyone's odds/);
+    assert.match(await p.textContent('#lede'), /^Where Live Oak students applied .* shared voluntarily\. .*not anyone's odds/);
     assert.deepEqual(p.errors, []);
     await p.context().close();
   });
@@ -1251,14 +1251,14 @@ describe('redesign 2026-12: decision sheet and display names', () => {
   // Since Dec 6 a profile lists its colleges outcome first (adaptive, not four
   // fixed columns): acceptances, then waitlists, rejections, pending, with the
   // college a student is enrolling at leading its group.
-  test('every student lists colleges by outcome, with a tally that adds up', async () => {
+  test('every student lists colleges by outcome, each group headed by a count that adds up', async () => {
     const ORDER = ['Accepted', 'Waitlisted', 'Rejected', 'Pending'];
     for (const viewport of [undefined, { width: 390, height: 844 }]) {
       const p = await page({ path: '/?view=students', viewport });
       const cards = await p.$$eval('.entry-card', cs => cs.map(c => ({
         d: [...c.querySelectorAll('.e-list li')].map(li => li.dataset.d),
         shown: [...c.querySelectorAll('.e-list li')].every(li => li.offsetParent !== null),
-        tally: [...c.querySelectorAll('.e-tally .e-t')].reduce((s, t) => s + (parseInt(t.textContent) || 0), 0),
+        tally: [...c.querySelectorAll('.e-gh b')].reduce((s, t) => s + (parseInt(t.textContent) || 0), 0),
       })));
       assert.ok(cards.length);
       cards.forEach(c => {
@@ -1267,7 +1267,6 @@ describe('redesign 2026-12: decision sheet and display names', () => {
         assert.equal(c.tally, c.d.length, 'tally counts every college');
         assert.ok(c.shown, 'every college is visible');
       });
-      assert.equal(await p.isVisible('.e-head'), !viewport, 'column labels only on wide screens');
       await p.context().close();
     }
   });

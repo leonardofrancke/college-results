@@ -30,7 +30,7 @@ for (const theme of ['light', 'dark']) {
     await p.waitForSelector('#chart-main svg');
     const v = await scan(p, [['nav'], ['#page-results'], ['footer']]);
     for (const t of ['numbers', 'students']) { await p.click(`.nav-link[data-view="${t}"]`); await p.waitForTimeout(100); v.push(...await scan(p, [['nav'], ['#page-results']])); }
-    await p.click('[data-sort="gpa"]'); await p.click('[data-flag="scholarship"]');
+    await p.selectOption('#stu-sort', 'gpa'); await p.click('[data-flag="scholarship"]');
     v.push(...await scan(p, [['#page-results']]));
     await p.click('[data-flag="scholarship"]');
     await p.click('#nav-results');
