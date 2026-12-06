@@ -345,15 +345,8 @@ let chartView = 'chart';     // 'table' shows the chart's table in its place (De
 let chartExpanded = false;   // false: colleges with one report are folded away
 let entriesShown = 0;        // how many student cards are on screen
 let view = 'colleges';        // colleges | numbers | students
-let detail = +document.documentElement.dataset.detail || 1;   // 1 simple, 2 more, 3 everything
-const openTypes = new Set();  // school types unfolded at the simple level
+const openTypes = new Set();  // school types unfolded when grouped by kind of school
 const openStudents = new Set();
-const DETAIL_NAMES = { 1: 'Simple', 2: 'Detailed', 3: 'Everything' };
-const DETAIL_CAPTIONS = {
-  colleges: { 1: 'Kinds of school. Tap one to open it.', 2: 'Every college, with sorting, filters and Compare.', 3: 'Everything, including saved colleges.' },
-  numbers: { 1: 'The main takeaways, in plain words.', 2: 'Every figure.', 3: 'Every figure, with the fine print.' },
-  students: { 1: 'Where each student is going.', 2: 'Sort and search every student.', 3: 'Every detail, with filters.' },
-};
 // Counts are of decisions, not people: one student can have several.
 const DECISION_NOUN = { Accepted: ['acceptance', 'acceptances'], Waitlisted: ['waitlist', 'waitlists'], Rejected: ['rejection', 'rejections'], Pending: ['pending', 'pending'] };
 const nounFor = (d, n) => DECISION_NOUN[d][n === 1 ? 0 : 1];
@@ -474,7 +467,7 @@ function syncControlsToState() {
 // ── Navigation ────────────────────────────────────────────────────────────
 function updateNav() {
   const sub = HAS_SUBMITTED();
-  document.getElementById('nav-submit').textContent = sub ? 'Edit Submission' : 'Submit yours';
+  document.getElementById('nav-submit').textContent = sub ? 'Edit Submission' : 'Add your results';
   document.documentElement.classList.toggle('no-cta', sub);
 }
 
@@ -552,7 +545,7 @@ function focusPageStart(name) {
 }
 function setDocTitle(name) {
   document.title = name === 'submit' ? 'Submit your results — College Results — Live Oak'
-    : (view === 'numbers' ? 'Numbers — ' : view === 'students' ? 'Students — ' : '') + 'College Results — Live Oak';
+    : (view === 'numbers' ? 'Statistics — ' : view === 'students' ? 'Students — ' : '') + 'College Results — Live Oak';
 }
 
 // ── Data ───────────────────────────────────────────────────────────────────
@@ -760,6 +753,7 @@ const med = a => { const v = [...a].sort((x, y) => x - y); return v.length ? (v[
 const gMed = g => med(g.pts.filter(p => p.match).map(p => p.v));
 const CHART_SORTS = {
   apps:   { label: 'Most applied to',  fn: (a, b) => b.n - a.n },
+  kind:   { label: 'Grouped by kind of school', fn: (a, b) => b.n - a.n },
   name:   { label: 'Name, A to Z',     fn: () => 0 },
   high:   { label: 'Highest GPA or SAT',  fn: (a, b) => gMed(b) - gMed(a) },
   low:    { label: 'Lowest GPA or SAT',   fn: (a, b) => gMed(a) - gMed(b) },
@@ -897,49 +891,6 @@ function toggleType(key) {
   buildChart({ motion: true, morph: true });
 }
 
-// ── Detail level ───────────────────────────────────────────────────────────
-// One zoom for the whole site. The marks are the same at every level; they
-// regroup. Nothing hidden may keep filtering, so anything whose control is not
-// shown at the new level is cleared.
-function setDetail(n) {
-  n = Math.min(3, Math.max(1, +n || 1));
-  if (n === detail) return;
-  detail = n;
-  document.documentElement.dataset.detail = n;
-  try { localStorage.setItem('cr_detail', String(n)); } catch (e) {}
-  if (n < 3) { savedOnly = false; stu.flags = []; }
-  if (n < 2) {
-    activeCollegeFilter = 'All'; chartSort = 'apps'; searchFilter = ''; activeFilter = null;
-    stu = { ...STUDENT_DEFAULTS, flags: [], sort: stu.sort, dir: stu.dir };
-    document.getElementById('slm-major').value = '';
-    document.getElementById('college-search').value = '';
-    slmFilter = readSlm().filter;
-    openTypes.clear();
-  }
-  syncDetail();
-  hideDetailTip();
-  syncControlsToState();
-  writeUrlState(false);
-  if (_dataLoadedAt) renderResults({ motion: true, morph: true });
-  document.getElementById('chart-status').textContent = `${DETAIL_NAMES[n]} view.`;
-}
-function syncDetail() {
-  document.getElementById('detail-caption').textContent = DETAIL_CAPTIONS[view][detail];
-  document.querySelectorAll('[data-detail-set]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.detailSet === detail ? 'true' : 'false'));
-}
-
-// A one-time note under the levels on a first visit. It takes no focus, covers
-// nothing, and goes away for good once dismissed or a level is picked.
-const TIP_KEY = 'cr_detail_tip';
-function hideDetailTip() {
-  const root = document.documentElement;
-  if (!root.classList.contains('first-visit')) return;
-  const tip = document.getElementById('detail-tip'), had = tip.contains(document.activeElement);
-  root.classList.remove('first-visit');
-  try { localStorage.setItem(TIP_KEY, '1'); } catch (e) {}
-  if (had) document.querySelector('.level[aria-pressed="true"]').focus();
-}
-
 // First paint only: marks arrive left to right along the GPA axis, then the
 // "You" handle nudges once to show it can be dragged.
 let _introDone = false;
@@ -1025,7 +976,7 @@ function buildChart(opts) {
   const reportsAt = new Map();
   rows.forEach(r => { if (_dragging || slmMatches(r)) { const k = canonKey(r.college_name); reportsAt.set(k, (reportsAt.get(k) || 0) + 1); } });
   cols.sort((a, b) => (CHART_SORTS[chartSort].fn(a, b)) || a.name.localeCompare(b.name));
-  const simple = detail === 1;
+  const simple = chartSort === 'kind';
   if (savedOnly) cols = cols.filter(g => saved.has(g.key));
   if (searchFilter) cols = cols.filter(g => nameMatches(g.name, searchFilter) || g.pts.some(p => nameMatches(p.r.college_name, searchFilter)));
   // The legend and the count above the chart describe exactly the marks the
@@ -1048,8 +999,7 @@ function buildChart(opts) {
     types.sort((a, b) => b.n - a.n);
     cols = types.flatMap(t => t.open ? [t, ...t.kids.map(k => ({ ...k, kid: true }))] : [t]);
   }
-  document.getElementById('chart-heading').textContent = simple ? 'What colleges said' : 'Decisions by college';
-  const lede = document.getElementById('lede');
+    const lede = document.getElementById('lede');
   if (/placed by that student's /.test(lede.textContent)) lede.textContent = lede.textContent.replace(/placed by that student's .*$/, `placed by that student's ${m.label}.`);
 
   document.getElementById('chart-col-count').textContent = simple || !total ? ''
@@ -1058,7 +1008,7 @@ function buildChart(opts) {
   document.getElementById('chart-axis-title').hidden = !cols.length;
   document.getElementById('chart-instructions').textContent = simple
     ? 'Each kind of school is a button that opens or closes its colleges. Use Up and Down arrow keys to move between rows, Enter on a college to open its details, and Right arrow to step through its decisions. Escape hides a decision\'s details.'
-    : `College names are buttons. Use Up and Down arrow keys to move between colleges, Enter to open a college's details${detail === 3 ? ', S to save it' : ''}, and Right arrow to step through that college's decisions. Escape hides a decision's details.`;
+    : `College names are buttons. Use Up and Down arrow keys to move between colleges, Enter to open a college's details, S to save it, and Right arrow to step through that college's decisions. Escape hides a decision's details.`;
   document.getElementById('chart-axis-title').textContent = m.title;
   document.querySelector('#chart-sort [value="near"]').disabled = !youValue();
 
@@ -1340,7 +1290,7 @@ function focusChartItem(node) {
 
 // ── Mark details ───────────────────────────────────────────────────────────
 // Hover previews a mark; a click, tap or keyboard focus pins it.
-let _tooltipDot = null, _tooltipPinned = false;
+let _tooltipDot = null, _tooltipPinned = false, _pinnedAt = 0;
 function unpinDot() {
   if (_tooltipDot) _tooltipDot.classList.remove('pinned');
   _tooltipDot = null; _tooltipPinned = false;
@@ -1350,6 +1300,7 @@ function unpinDot() {
 }
 function showDot(dot, pin, point) {
   if (_tooltipDot && _tooltipDot !== dot) _tooltipDot.classList.remove('pinned');
+  if (pin && (_tooltipDot !== dot || !_tooltipPinned)) _pinnedAt = performance.now();
   _tooltipDot = dot; _tooltipPinned = pin;
   dot.classList.add('pinned');
   document.getElementById('dot-tooltip').classList.toggle('is-pinned', pin);
@@ -1432,7 +1383,7 @@ function decisionIcon(d) {
 }
 function decisionExtras(c) {
   const x = [];
-  const round = { EA: 'Early action', ED: 'Early decision', Rolling: 'Rolling', RD: detail === 3 ? 'Regular' : '' }[c.decision_type];
+  const round = { EA: 'Early action', ED: 'Early decision', Rolling: 'Rolling', RD: '' }[c.decision_type];
   if (round === undefined ? c.decision_type : round) x.push(round || c.decision_type);
   if (c.school_type === 'Trade') x.push('Trade school');
   if (c.enrolling === 'yes') x.push('Enrolling');
@@ -1440,7 +1391,11 @@ function decisionExtras(c) {
   if (c.sport === 'yes') x.push('Recruited');
   return x;
 }
+// A tap on a mark focuses it, which opens its details at the bottom of a
+// phone screen, under the finger; the click that ends the same tap then
+// lands outside the chart. Ignore that one click.
 document.addEventListener('click', e => {
+  if (performance.now() - _pinnedAt < 450) return;
   if (_tooltipDot && !e.target.closest('.c-plot') && !e.target.closest('#dot-tooltip')) unpinDot();
 });
 window.addEventListener('scroll', repositionTooltip, { passive: true });
@@ -1744,6 +1699,7 @@ function syncSlmStatus(problems) {
 let _slmTimer = 0;
 function applySlmSoon() { clearTimeout(_slmTimer); _slmTimer = setTimeout(applySlm, 350); }
 function removeSlm(kind) {
+  if (kind === 'schools') { setCollegeFilter('All', { track: false }); return; }
   document.getElementById('slm-' + kind).value = '';
   applySlm();
 }
@@ -1761,11 +1717,12 @@ function slmParts() {
   return parts;
 }
 function renderSlmChips() {
-  const parts = slmParts();
+  // The kind of school lives in the closed Filters panel, so it shows here too.
+  const parts = [...(activeCollegeFilter !== 'All' ? [{ kind: 'schools', text: categoryLabel(activeCollegeFilter) }] : []), ...slmParts()];
   document.getElementById('slm-active').innerHTML = parts.map(p =>
     `<button type="button" class="slm-chip" data-slm-remove="${p.kind}" aria-label="Remove filter: ${escHtml(p.text)}">${escHtml(p.text)}<svg aria-hidden="true"><use href="#i-x"/></svg></button>`).join('')
-    + (parts.length > 1 ? '<button type="button" class="btn-link" data-action="slm-clear">Clear all</button>' : '');
-  const more = parts.filter(p => p.kind !== 'gpa').length + (activeCollegeFilter !== 'All' ? 1 : 0);
+    + (parts.length > 1 ? '<button type="button" class="btn-link" data-action="filters-clear">Clear all</button>' : '');
+  const more = parts.filter(p => p.kind !== 'gpa').length;
   document.getElementById('slm-toggle-n').textContent = more ? ` (${more})` : '';
   const share = document.getElementById('share-label');
   if (share && !shareView.t) share.textContent = shareLabel();
@@ -1921,17 +1878,6 @@ function renderEntries(rows) {
     const sortVal = { weighted: g.gpa_weighted ? gpa2(g.gpa_weighted) : '<i>–</i>', sat: e(g.sat) || '<i>–</i>', act: e(g.act) || '<i>–</i>', applied: real.length, yes }[sk];
     const bits = [g.act ? `ACT ${e(g.act)}` : '', g.class_rank ? `Rank ${e(g.class_rank)}` : '', g.essay_rating ? `Essay ${e(g.essay_rating)}/5` : '', g.first_gen === 'yes' ? 'First-gen' : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('');
     const decs = g.colleges.map(c => `<li class="${c.enrolling === 'yes' ? 'is-going' : ''}">${decisionIcon(c.decision).outerHTML}<span>${isNoCollege(c) ? e(c.college_name) : `<button type="button" class="e-col" data-open-college="${e(c.college_name)}">${e(c.college_name)}</button>`}<span class="sr-only">: ${e(c.decision)}</span>${decisionExtras(c).length ? ` <small>${e(decisionExtras(c).join(', '))}</small>` : ''}</span></li>`).join('');
-    if (detail === 1) {
-      const key = studentKey(g);
-      const going = real.find(c => c.enrolling === 'yes'), open = openStudents.has(key);
-      return `<article class="entry-card is-simple" role="listitem" tabindex="-1" data-entry="${i}">
-        ${by ? `<div class="e-num is-sorted"><span class="e-l">${by}</span><b>${sortVal}</b><small>GPA ${gpa2(g.gpa)}</small></div>` : `<div class="e-num"><span class="e-l">GPA</span><b>${gpa2(g.gpa)}</b></div>`}
-        <div class="e-major">${g.major ? e(g.major) : '<i>No major given</i>'}</div>
-        <div class="e-main"><p>${going ? `Going to <button type="button" class="e-col" data-open-college="${e(going.college_name)}">${e(going.college_name)}</button>` : "<i>Didn't say where they're going</i>"}</p>
-        ${real.length > 1 ? `<button type="button" class="btn-link e-open" data-open-student="${i}" aria-expanded="${open}">${yes} of ${real.length} said yes</button>` : ''}
-        ${open ? `<ul class="entry-decisions">${decs}</ul>` : ''}</div>
-      </article>`;
-    }
     return `<article class="entry-card" role="listitem" tabindex="-1" data-entry="${i}">
       <div class="e-num${sk === 'gpa' ? ' is-sorted' : ''}"><span class="e-l">GPA</span><b>${gpa2(g.gpa)}</b></div>
       <div class="e-num${sk === 'weighted' ? ' is-sorted' : ''}"><span class="e-l">Weighted</span>${g.gpa_weighted ? gpa2(g.gpa_weighted) : '<i>–</i>'}</div>
@@ -2099,7 +2045,7 @@ function renderStatsInline(allRows) {
 
   // 3. Where students applied: colleges two or more students applied to.
   const top = [...apps.values()].filter(a => a.n >= 2).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 12);
-  const applied = statBlock('Most applied to', top.map(a => { const t = tally(a.rows); return barRow(a.name, a.n / top[0].n * 100, `${a.n} applied · ${t.yes} yes · ${t.no} no`, openAttr(a.name)); }).join(''), 'Colleges at least two students applied to. Waitlists and pending decisions count as applied, not as yes or no.');
+  const applied = statBlock('Most applied to', top.map(a => { const yes = nStudents(a.rows.filter(r => r.decision === 'Accepted')), no = nStudents(a.rows.filter(r => r.decision === 'Rejected')); return barRow(a.name, a.n / top[0].n * 100, `${a.n} applied <span class="n">${yes} yes · ${no} no</span>`, openAttr(a.name)); }).join(''), 'Colleges at least two students applied to, counted in students. Waitlists and pending decisions count as applied, not as yes or no.');
 
   // 4. Grades of admitted students, one mark per student. A box (middle half
   // and median) only from 10 students; below that, the marks themselves.
@@ -2561,13 +2507,15 @@ async function sendChat() {
 // ── Theme ──────────────────────────────────────────────────────────────────
 // boot.js sets the theme and text size before first paint. No saved choice
 // means the device's own light/dark setting.
+// Browser bar colours; boot.js and the <meta> tags use the same two values.
+const THEME_BAR = { light: '#f8f6f1', dark: '#13120f' };
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = theme === 'dark' ? '#122023' : '#ffffff'; });
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = theme === 'dark' ? THEME_BAR.dark : THEME_BAR.light; });
   const label = document.getElementById('theme-toggle-text');
   if (label) label.textContent = theme === 'dark' ? 'Light' : 'Dark';
   const btn = document.getElementById('theme-toggle');
-  if (btn) btn.title = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  if (btn) { btn.title = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'; btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false'); }
 }
 function toggleTheme() {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -2614,6 +2562,7 @@ const UI_ACTIONS = {
   'saved-off': () => { savedOnly = false; buildChart({ motion: true }); document.getElementById('chart-sort').focus(); },
   'stu-clear': () => { updateStudents({ college: '', flags: [], q: '' }); document.getElementById('stu-find').focus(); },
   'slm-clear': () => { clearSlm(); document.getElementById('slm-gpa').focus(); },
+  'filters-clear': () => { clearSlm(); if (activeCollegeFilter !== 'All') setCollegeFilter('All', { track: false }); document.getElementById('slm-gpa').focus(); },
   'go-submit': () => { document.getElementById('saved-note').hidden = true; showPage('submit', { focus: true }); },
   'saved-dismiss': () => { document.getElementById('saved-note').hidden = true; document.getElementById('results-title').focus(); },
 };
@@ -2625,7 +2574,6 @@ const UI_ACTIONS = {
 const shareLabel = () => slmFilter ? 'Copy link (without your GPA)' : 'Copy link to this view';
 async function shareView(btn) {
   const u = new URL(location.href);
-  if (detail > 1) u.searchParams.set('detail', detail);
   if (u.searchParams.get('sort') === 'near') u.searchParams.delete('sort');
   const url = u.href;
   if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
@@ -2664,25 +2612,13 @@ function bindUi() {
     const b = e.target.closest('[data-schools]');
     if (b) setCollegeFilter(b.dataset.schools);
   });
-  // Filters: school categories and the rest of "Students like you". Simple
-  // has neither, so the button moves to Detailed first. Wide screens show both
-  // in place (the button hides there), so focus goes to the categories.
-  // Phones keep Simple / Detailed / Everything behind View outside Simple.
-  $('view-toggle').addEventListener('click', () => {
-    const open = $('zoom').classList.toggle('open');
-    $('view-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) ($('detail').querySelector('[aria-pressed="true"]') || $('detail').querySelector('button')).focus();
-  });
+  // Filters: kinds of school and the rest of "Students like you", in one
+  // panel that opens under the toolbar at every width.
   $('slm-toggle').addEventListener('click', () => {
-    if (detail === 1) setDetail(2);
-    if (matchMedia('(min-width: 1081px)').matches) {
-      ($('college-filter-bar').querySelector('[aria-pressed="true"]') || $('college-filter-bar').querySelector('button')).focus();
-      return;
-    }
-    const open = $('slm-panel').classList.toggle('open');
+    const open = $('filters').classList.toggle('open');
     $('slm-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
     if (!open) return;
-    $('filters').scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    $('filters').scrollIntoView({ block: 'nearest', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
     ($('college-filter-bar').querySelector('[aria-pressed="true"]') || $('college-filter-bar').querySelector('button')).focus({ preventScroll: true });
   });
   ['slm-gpa', 'slm-weighted', 'slm-sat'].forEach(id => {
@@ -2707,11 +2643,8 @@ function bindUi() {
     buildChart();
     if (chartView === 'table') document.getElementById('chart-table').focus({ preventScroll: true });
   }));
-  // Searching is a first thing to do, so it works from Simple too: college
-  // rows only exist from Detailed up, so the first letter moves there.
   $('college-search').addEventListener('input', e => {
-    if (detail === 1 && e.target.value.trim()) { searchFilter = e.target.value.toLowerCase().trim(); setDetail(2); announceChart(); }
-    else filterChart(e.target.value);
+    filterChart(e.target.value);
   });
   $('legend').addEventListener('click', e => {
     const b = e.target.closest('[data-decision]');
@@ -2742,7 +2675,7 @@ function bindUi() {
     const c = e.target.closest('[data-open-college]');
     if (c) return openCollegeDetail(c.dataset.openCollege, { track: false });
     const m = e.target.closest('[data-major]');
-    if (m) { $('slm-major').value = m.dataset.major; applySlm(); $('slm-panel').classList.add('open'); $('slm-toggle').setAttribute('aria-expanded', 'true'); $('results-title').focus({ preventScroll: true }); window.scrollTo(0, 0); }
+    if (m) { $('slm-major').value = m.dataset.major; applySlm(); $('filters').classList.add('open'); $('slm-toggle').setAttribute('aria-expanded', 'true'); $('results-title').focus({ preventScroll: true }); window.scrollTo(0, 0); }
   });
 
   // Students
@@ -2767,19 +2700,6 @@ function bindUi() {
     const f = b.dataset.flag;
     updateStudents({ flags: stu.flags.includes(f) ? stu.flags.filter(x => x !== f) : [...stu.flags, f] });
   });
-
-  // Detail level
-  $('detail-tip-ok').addEventListener('click', () => hideDetailTip());
-  $('detail-tip').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); hideDetailTip(); } });
-  $('detail').addEventListener('keydown', e => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    setDetail(detail + step);
-    $('detail').querySelector(`[data-detail-set="${detail}"]`).focus();
-  });
-  document.querySelectorAll('[data-detail-set]').forEach(b => b.addEventListener('click', () => setDetail(b.dataset.detailSet)));
-  syncDetail();
 
   // Saved colleges and chart order
   $('chart-sort').addEventListener('change', e => setChartSort(e.target.value));
@@ -2830,16 +2750,11 @@ function bindUi() {
   });
 
   // Keep anchor jumps, focused controls and the chart's axis clear of the
-  // sticky filter bar, whose height changes with text size and filters.
-  const bar = $('filters');
+  // sticky nav, whose height changes with text size.
   const nav = document.querySelector('nav');
-  const setBarH = () => {
-    document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px');
-    document.documentElement.style.setProperty('--nav-h', (getComputedStyle(nav).position === 'sticky' ? nav.offsetHeight : 56) + 'px');
-  };
-  setBarH();
-  const ro = new ResizeObserver(setBarH);
-  ro.observe(bar); ro.observe(nav);
+  const setNavH = () => document.documentElement.style.setProperty('--nav-h', (getComputedStyle(nav).position === 'sticky' ? nav.offsetHeight : 0) + 'px');
+  setNavH();
+  new ResizeObserver(setNavH).observe(nav);
 }
 
 // Colleges, Numbers and Students are links to ?view=…; a plain click swaps the
@@ -2857,7 +2772,6 @@ function setView(v, opts) {
   window.scrollTo(0, 0);
 }
 function syncView() {
-  if (document.getElementById('detail-caption')) document.getElementById('detail-caption').textContent = DETAIL_CAPTIONS[view][detail];
   document.getElementById('page-results').dataset.view = view;
   document.querySelectorAll('.nav-link[data-view]').forEach(a => {
     const on = currentPage === 'results' && a.dataset.view === view;
@@ -2945,9 +2859,6 @@ function bindChartInteractions(chartMain) {
 
 // ── Init ───────────────────────────────────────────────────────────────────
 function applyUrlState(s) {
-  // Back or Forward to a view whose controls this level hides: show that level.
-  const need = s.stu.flags.length ? 3 : s.schools !== 'All' || s.q || s.decision || s.sort !== 'apps' || s.stu.college ? 2 : 1;
-  if (detail < need) { detail = need; document.documentElement.dataset.detail = need; syncDetail(); }
   activeChartType = s.chart;
   activeCollegeFilter = s.schools;
   searchFilter = s.q.toLowerCase().trim();
@@ -3009,7 +2920,7 @@ const STATS_DISCLAIMER_KEY = 'cr_stats_disclaimer_ack';
 let statsGateObserver = null;
 function initStatsDisclaimerGate() {
   if (localStorage.getItem(STATS_DISCLAIMER_KEY) === '1') return;
-  const target = document.getElementById('stats-inline');
+  const target = document.getElementById('stats-section');
   if (!target || target.dataset.gateBound) return;
   target.dataset.gateBound = '1';
   statsGateObserver = new IntersectionObserver(entries => {

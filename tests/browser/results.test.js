@@ -22,7 +22,6 @@ after(async () => { await browser?.close(); await h?.stop(); });
 async function page(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, reducedMotion: opts.reducedMotion || 'reduce' });
   if (!opts.showNotice) await ctx.addInitScript(() => { try { localStorage.setItem('cr_stats_disclaimer_ack', '1'); } catch (e) {} });
-  await ctx.addInitScript(d => { try { if (!localStorage.getItem('cr_detail')) localStorage.setItem('cr_detail', d); } catch (e) {} }, opts.detail || '3');
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', e => p.errors.push(e.message));
@@ -31,6 +30,11 @@ async function page(opts = {}) {
   return p;
 }
 const statsText = p => p.$eval('#stats-inline', el => el.textContent);
+// Kinds of school sit in the Filters panel (Dec 2026); open it first.
+async function pickSchools(p, key) {
+  if (!(await p.isVisible('#college-filter-bar'))) await p.click('#slm-toggle');
+  await p.click(`[data-schools="${key}"]`);
+}
 const active = p => p.evaluate(() => {
   const a = document.activeElement;
   return a ? (a.id || a.dataset.focusKey || a.dataset.schools || a.dataset.decision || a.textContent.trim().slice(0, 40)) : null;
@@ -40,7 +44,7 @@ describe('theme and text size keep the current view (audit F19)', () => {
   test('toggling theme with UCs selected keeps UC statistics', async () => {
     const p = await page();
     const allStats = await statsText(p);
-    await p.click('[data-schools="UCs"]');
+    await pickSchools(p, 'UCs');
     const ucStats = await statsText(p);
     assert.notEqual(ucStats, allStats, 'fixture should make UC stats differ from all-school stats');
     await p.click('#theme-toggle');
@@ -56,7 +60,7 @@ describe('theme and text size keep the current view (audit F19)', () => {
   test('every filter survives theme and text-size changes, including the URL', async () => {
     const p = await page({ path: '/?schools=CSUs&chart=sat&q=state&sort=going&decision=Accepted' });
     await p.fill('#slm-gpa', '3.4');
-    await p.waitForSelector('.slm-chip');
+    await p.waitForSelector('.slm-chip[data-slm-remove="gpa"]');
     const snap = async () => ({
       url: new URL(p.url()).search,
       pressed: await p.$eval('[data-schools][aria-pressed="true"]', b => b.dataset.schools),
@@ -75,7 +79,7 @@ describe('theme and text size keep the current view (audit F19)', () => {
     assert.equal(before.sort, 'going');
     assert.ok(!/3\.4/.test(before.url), 'a student\'s own GPA never goes in the URL');
     assert.deepEqual(before.legend, ['Accepted']);
-    assert.equal(before.chips.length, 1);
+    assert.deepEqual(before.chips, ['CSUs', 'GPA 3.10 to 3.70'], 'the kind of school is a chip too');
     await p.click('#theme-toggle');
     assert.deepEqual(await snap(), before);
     await p.click('#text-bigger');
@@ -106,7 +110,7 @@ describe('keyboard, names and states', () => {
     await p.keyboard.press('Enter');
     assert.equal(await active(p), 'main-content');
     const nav = await p.$$eval('nav a.nav-link', a => a.map(x => [x.getAttribute('href'), x.getAttribute('aria-current')]));
-    assert.deepEqual(nav, [['/', 'page'], ['/?view=numbers', null], ['/?view=students', null], ['/?page=submit', null]]);
+    assert.deepEqual(nav, [['/', 'page'], ['/?view=students', null], ['/?view=numbers', null], ['/?page=submit', null]]);
     assert.deepEqual(await p.$$eval('h1', h => h.filter(x => x.offsetParent).map(x => x.textContent)), ['Live Oak Class of 2026 college results']);
     await p.focus('#nav-submit');
     await p.keyboard.press('Enter');
@@ -121,6 +125,7 @@ describe('keyboard, names and states', () => {
 
   test('category buttons expose pressed state and keep focus', async () => {
     const p = await page();
+    await p.click('#slm-toggle');
     await p.focus('[data-schools="UCs"]');
     await p.keyboard.press('Enter');
     assert.equal(await p.getAttribute('[data-schools="UCs"]', 'aria-pressed'), 'true');
@@ -195,7 +200,8 @@ describe('keyboard, names and states', () => {
 
   test('Colleges, Numbers and Students are links with one visible view, and Back works', async () => {
     const p = await page();
-    const visible = () => p.$$eval('[data-in]', n => n.filter(x => x.offsetParent).map(x => x.dataset.in));
+    // Statistics has two sections (At a glance, then the figures); one view at a time.
+    const visible = () => p.$$eval('[data-in]', n => [...new Set(n.filter(x => x.offsetParent).map(x => x.dataset.in))]);
     assert.deepEqual(await visible(), ['colleges']);
     await p.click('.nav-link[data-view="numbers"]');
     assert.deepEqual(await visible(), ['numbers']);
@@ -204,7 +210,7 @@ describe('keyboard, names and states', () => {
     assert.equal(await active(p), 'results-title');
     await p.click('.nav-link[data-view="students"]');
     assert.equal(new URL(p.url()).search, '?view=students');
-    assert.ok(await p.isVisible('#college-filter-bar'), 'school category stays available in every view');
+    assert.ok(await p.isVisible('#slm-toggle'), 'school category (in Filters) stays available in every view');
     await p.goBack();
     assert.deepEqual(await visible(), ['numbers']);
     await p.click('#nav-submit');
@@ -240,123 +246,71 @@ describe('keyboard, names and states', () => {
   });
 });
 
-describe('detail level (zoom)', () => {
-  test('first visit: a note explains the levels, covers nothing, and goes away for good', async () => {
-    // Phones keep the first screen for search and GPA (2026-12-04), so the note shows from tablet width up.
-    const phone = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
-    const pp = await phone.newPage();
-    await pp.goto(h.baseUrl + '/');
-    await pp.waitForSelector('#chart-main .chart-dot');
-    assert.equal(await pp.isVisible('#detail-tip'), false, 'no note on a phone');
-    await phone.close();
-    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 768, height: 1024 } });
+describe('one view, with every tool (detail levels removed, Dec 2026)', () => {
+  test('no Simple / Detailed / Everything: old links and saved levels still open the full view', async () => {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_detail', '1'); localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
     const p = await ctx.newPage();
-    await p.goto(h.baseUrl + '/');
+    p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
+    await p.goto(h.baseUrl + '/?detail=1');
     await p.waitForSelector('#chart-main .chart-dot');
-    assert.ok(await p.isVisible('#detail-tip'));
-    assert.match(await p.textContent('#detail-tip'), /Detailed.*Everything/s);
-    await p.click('[data-metric="gpa"]', { timeout: 2000 });
-    await p.click('#detail-tip-ok');
-    assert.equal(await p.isVisible('#detail-tip'), false);
-    await p.reload();
-    await p.waitForSelector('#chart-main .chart-dot');
-    assert.equal(await p.isVisible('#detail-tip'), false);
+    assert.equal(await p.$('#detail, .level, #detail-tip, #view-toggle'), null, 'no level switch, tip or View button');
+    assert.equal(await p.getAttribute('html', 'data-detail'), null);
+    assert.ok(await p.$$eval('#chart-main .c-row[data-kind="college"]', r => r.length) > 3, 'colleges, not kinds of school');
+    for (const sel of ['#compare-open', '#chart-sort', '#legend', '[data-chart-view="table"]', '#slm-toggle']) assert.ok(await p.isVisible(sel), sel);
+    assert.equal(await p.isVisible('#college-filter-bar'), false, 'filters start closed');
+    await p.click('#slm-toggle');
+    assert.equal(await p.getAttribute('#slm-toggle', 'aria-expanded'), 'true');
+    for (const sel of ['#college-filter-bar', '#slm-weighted', '#slm-sat', '#slm-major']) assert.ok(await p.isVisible(sel), sel);
+    assert.equal(await p.evaluate(() => document.activeElement.dataset.schools), 'All', 'focus moves into the panel');
+    assert.deepEqual(p.errors, []);
     await ctx.close();
-    const q = await page({ detail: '2' });
-    assert.equal(await q.isVisible('#detail-tip'), false, 'not shown to someone who already picked a level');
+    const q = await page({ path: '/?schools=UCs' });
+    assert.equal(await q.getAttribute('[data-schools="UCs"]', 'aria-pressed'), 'true', 'a shared filter applies without a level');
+    assert.match(await q.textContent('#chart-scope'), /UC/);
     await q.context().close();
   });
 
-
-  test('starts simple: school types that split into colleges, without losing a mark', async () => {
-    const p = await page({ detail: '1' });
+  test('grouping by kind of school splits into colleges without losing a mark', async () => {
+    const p = await page();
     const dots = () => p.$$eval('#chart-main .chart-dot', d => d.map(x => x.dataset.key).sort());
-    const types = await p.$$eval('#chart-main .c-row[data-kind="type"]', r => r.length);
-    assert.ok(types >= 3 && types <= 6);
+    const more = p.locator('#chart-more');
+    if (await more.isVisible() && /more/.test(await more.textContent())) await more.click();
     const before = await dots();
+    await p.selectOption('#chart-sort', 'kind');
+    assert.equal(new URL(p.url()).searchParams.get('sort'), 'kind');
+    const types = await p.$$eval('#chart-main .c-row[data-kind="type"]', r => r.length);
+    assert.ok(types >= 3 && types <= 6, 'types: ' + types);
+    assert.deepEqual(await dots(), before, 'same marks, grouped');
     const first = p.locator('.is-type .c-name').first();
     assert.equal(await first.getAttribute('aria-expanded'), 'false');
-    // The count column leaves out waitlists and pending (2026-12-04), so count the row's own marks.
     const n = await p.locator('.is-type').first().locator('.chart-dot').count();
     await first.click();
     assert.equal(await p.locator('.is-type .c-name').first().getAttribute('aria-expanded'), 'true');
-    const kids = await p.$$eval('.is-kid .chart-dot', d => d.length);
-    assert.equal(kids, n, 'the open type\'s marks are now in its colleges');
+    assert.equal(await p.$$eval('.is-kid .chart-dot', d => d.length), n, "the open type's marks are now in its colleges");
     assert.deepEqual(await dots(), before, 'same marks as before');
     assert.equal(await p.evaluate(() => document.activeElement.closest('.c-row').dataset.kind), 'type', 'focus stays on the row');
     await p.keyboard.press('ArrowDown');
     await p.keyboard.press('Enter');
     await p.waitForSelector('#college-modal.open');
     await p.keyboard.press('Escape');
-    for (const l of ['2', '3']) { await p.click(`[data-detail-set=\"${l}\"]`); const more = p.locator('#chart-more'); if (await more.isVisible() && /more/.test(await more.textContent())) await more.click(); assert.deepEqual(await dots(), before, 'level ' + l); }
+    await p.selectOption('#chart-sort', 'apps');
+    if (await more.isVisible() && /more/.test(await more.textContent())) await more.click();
+    assert.deepEqual(await dots(), before, 'back to colleges');
     assert.deepEqual(p.errors, []);
     await p.context().close();
   });
 
-  test('is a labelled slider, remembered in this browser, and never in the address unless shared', async () => {
-    const p = await page({ detail: '1' });
-    assert.equal(await p.getAttribute('#detail', 'aria-label'), 'How much to show');
-    assert.deepEqual(await p.$$eval('.level', b => b.map(x => [x.textContent.trim(), x.getAttribute('aria-pressed')])), [['Simple', 'true'], ['Detailed', 'false'], ['Everything', 'false']]);
-    assert.match(await p.textContent('#detail-caption'), /Kinds of school/);
-    await p.focus('.level[aria-pressed="true"]');
-    await p.keyboard.press('ArrowRight');
-    assert.equal(await p.evaluate(() => document.activeElement.textContent.trim()), 'Detailed');
-    assert.match(await p.textContent('#detail-caption'), /Every college/);
-    assert.equal(await p.getAttribute('html', 'data-detail'), '2');
-    assert.equal(new URL(p.url()).search, '');
-    await p.reload();
-    await p.waitForSelector('#chart-main .chart-dot');
-    assert.equal(await p.getAttribute('html', 'data-detail'), '2');
-    await p.context().close();
-    const q = await page({ detail: '1', path: '/?detail=3' });
-    assert.equal(await q.getAttribute('html', 'data-detail'), '3');
-    await q.context().close();
-    const r = await page({ detail: '1', path: '/?schools=UCs' });
-    assert.equal(await r.getAttribute('html', 'data-detail'), '2', 'a shared filter opens where its control is visible');
-    await r.context().close();
-  });
-
-  test('nothing hidden keeps filtering when zooming out', async () => {
+  test('Statistics leads with plain-words facts that agree with the figures below', async () => {
     const p = await page();
-    await p.click('[data-schools="UCs"]');
-    await p.click('[data-metric="sat"]');
-    await p.fill('#slm-sat', '1300');
-    await p.waitForSelector('.slm-chip');
-    await p.fill('#college-search', 'davis');
-    await p.click(`[data-detail-set=\"${'1'}\"]`);
-    assert.deepEqual(await p.evaluate(() => [activeCollegeFilter, activeChartType, searchFilter, chartSort, savedOnly]), ['All', 'sat', '', 'apps', false], 'GPA/Weighted/SAT stays: it is shown in Simple');
-    assert.ok(await p.isVisible('[data-metric="sat"]'));
-    assert.match(await p.textContent('.slm-chip'), /SAT/, 'the SAT filter stays visible and removable');
-    assert.equal(new URL(p.url()).search, '?chart=sat');
-    await p.fill('#slm-gpa', '3.4').catch(() => {});
-    await p.evaluate(() => { document.getElementById('slm-gpa').value = '3.4'; applySlm(); });
-    assert.ok(await p.isVisible('.slm-chip'), 'a GPA filter stays visible and removable');
-    await p.evaluate(() => setDetail(2));
-    await p.selectOption('#chart-sort', 'high');
-    await p.evaluate(() => setDetail(1));
-    await p.goBack();
-    const back = await p.evaluate(() => [detail, chartSort]);
-    assert.ok(back[1] === 'apps' || back[0] > 1, 'Back never applies a sort the level hides: ' + back);
-    await p.context().close();
-  });
-
-  test('simple Numbers and Students say it in words and agree with the full views', async () => {
-    const p = await page({ detail: '1' });
     await p.click('.nav-link[data-view="numbers"]');
+    assert.ok(await p.isVisible('#facts'));
+    assert.ok(await p.isVisible('#stats-inline'));
     const t = await p.textContent('#facts');
     const yes = t.match(/Four-year colleges said yes (\d+) of (\d+) times/);
     assert.ok(yes, t);
-    assert.equal(await p.isVisible('#stats-inline'), false);
-    await p.click('[data-detail-set="2"]');
-    assert.ok(await p.isVisible('#stats-inline'));
     assert.match(await p.textContent('#s2'), new RegExp(`^${yes[1]} of ${yes[2]}$`));
-    await p.click(`[data-detail-set=\"${'1'}\"]`);
-    await p.click('.nav-link[data-view="students"]');
-    assert.equal(await p.$$eval('.entry-card.is-simple', n => n.length), 10);
-    const b = p.locator('[data-open-student]').first();
-    const said = (await b.textContent()).match(/(\d+) of (\d+) said yes/);
-    await b.click();
-    assert.equal(await p.locator('.is-simple').filter({ has: p.locator('[aria-expanded="true"]') }).locator('.entry-decisions li').count(), +said[2]);
+    assert.match(await p.textContent('.stats-close'), /Don't let one data point talk you out of applying somewhere you're excited about\./);
     await p.context().close();
   });
 
@@ -390,9 +344,9 @@ describe('detail level (zoom)', () => {
 });
 
 describe('sorting and finding', () => {
-  test('every row shows the value it is sorted by, at every level', async () => {
-    for (const level of ['1', '2']) {
-      const p = await page({ detail: level, path: '/?view=students' });
+  test('every row shows the value it is sorted by', async () => {
+    for (const level of ['3']) {
+      const p = await page({ path: '/?view=students' });
       for (const [k, label] of [['weighted', 'Weighted'], ['sat', 'SAT'], ['act', 'ACT'], ['applied', 'Applied to'], ['yes', "Yes's"]]) {
         await p.selectOption('#stu-sort', k);
         const vals = await p.$$eval('.entry-card', (cards, k) => cards.map(c => {
@@ -406,7 +360,6 @@ describe('sorting and finding', () => {
         assert.ok(vals.every(v => v !== null), `${label} shown in every row at level ${level}`);
         const known = vals.filter(v => !isNaN(v));
         assert.deepEqual(known, [...known].sort((a, b) => b - a), `${label} sorted at level ${level}: ${vals}`);
-        if (level === '1') assert.equal(await p.textContent('.entry-card .e-l'), label);
       }
       await p.context().close();
     }
@@ -547,9 +500,9 @@ describe('one set of filters for the whole page', () => {
     const vals = await p.$$eval('#chart-main .chart-dot', d => d.map(x => +x.getAttribute('aria-label').match(/GPA ([\d.]+)/)[1]));
     assert.ok(vals.length && vals.every(v => v >= 3.1 - 1e-9 && v <= 3.7 + 1e-9), 'marks outside the range are faint context');
     // Survives a category change, and the chip removes it
-    await p.click('[data-schools="UCs"]');
-    assert.equal(await p.$$eval('.slm-chip', c => c.length), 1);
-    await p.click('[data-schools="All"]');
+    await pickSchools(p, 'UCs');
+    assert.deepEqual(await p.$$eval('.slm-chip', c => c.map(x => x.dataset.slmRemove)), ['schools', 'gpa'], 'the kind of school shows as a chip too');
+    await pickSchools(p, 'All');
     await p.click('.slm-chip');
     assert.deepEqual(await read(), before);
     assert.deepEqual(p.errors, []);
@@ -570,9 +523,10 @@ describe('one set of filters for the whole page', () => {
     const p = await page();
     const sent = [];
     p.on('request', r => sent.push(r.url() + (r.postData() || '')));
-    for (const [id, label] of [['slm-gpa', 'My GPA (unweighted)'], ['slm-gpa-range', 'GPA range'], ['slm-weighted', 'Weighted GPA'], ['slm-weighted-range', 'Weighted GPA range'], ['slm-sat', 'SAT'], ['slm-sat-range', 'SAT range'], ['slm-major', 'Major']])
+    for (const [id, label] of [['slm-gpa', 'Your GPA unweighted, optional'], ['slm-gpa-range', 'GPA range'], ['slm-weighted', 'Weighted GPA'], ['slm-weighted-range', 'Weighted GPA range'], ['slm-sat', 'SAT'], ['slm-sat-range', 'SAT range'], ['slm-major', 'Major']])
       assert.equal(await p.$eval('#' + id, e => e.labels[0].textContent), label);
     await p.fill('#slm-gpa', '3.41');
+    await p.click('#slm-toggle');
     await p.fill('#slm-sat', '1234');
     await p.waitForTimeout(600);
     assert.deepEqual(sent, []);
@@ -605,7 +559,7 @@ describe('college names', () => {
   const row = (id, name, extra) => ({ id, session_id: 's' + id, college_name: name, grad_year: 2026, gpa: 3.5, gpa_weighted: 4, decision: 'Accepted', decision_type: 'RD', school_type: 'University', ...extra });
   test('variants merge, different schools do not, "None" is not a college', async () => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); localStorage.setItem('cr_detail', '3'); });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
     const p = await ctx.newPage();
     const rows = ['CSUMB', 'Cal State Monterey Bay', 'Cal state university Monterey bay', 'Arizona State', 'University of Arizona', 'San Francisco State', 'University of San Francisco', 'grand canyon university', 'None'].map((n, i) => row(i + 1, n));
     await p.route('**/api/submissions', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(rows) }));
@@ -623,7 +577,7 @@ describe('college names', () => {
 describe('audit 2026-11-25', () => {
   const open = async rows => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); localStorage.setItem('cr_detail', '3'); });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
     const p = await ctx.newPage();
     await p.route('**/api/submissions', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(rows) }));
     await p.goto(h.baseUrl + '/');
@@ -684,10 +638,10 @@ describe('audit 2026-11-25', () => {
     await p.fill('#slm-gpa', '3.41');
     await p.waitForSelector('.slm-chip');
     await p.evaluate(() => { window.__c = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__c = t; } }, configurable: true }); });
-    await p.click('[data-schools="UCs"]');
+    await pickSchools(p, 'UCs');
     await p.click('[data-action="share-view"]');
     const url = await p.evaluate(() => window.__c);
-    assert.match(url, /\?schools=UCs&detail=3$/);
+    assert.match(url, /\?schools=UCs$/);
     assert.match(await p.textContent('.share'), /Link copied/);
     await p.context().close();
   });
@@ -777,7 +731,7 @@ describe('scope, empty states, errors', () => {
 
   test('an empty category is distinguished from an empty site', async () => {
     const p = await page();
-    await p.click('[data-schools="Ivies"]');
+    await pickSchools(p, 'Ivies');
     assert.match(await p.textContent('#chart-main .chart-empty p'), /No submissions in the Ivies category yet/);
     assert.match(await p.textContent('#entries'), /No Ivies submissions yet/);
     await p.click('.nav-link[data-view="students"]');
@@ -788,7 +742,7 @@ describe('scope, empty states, errors', () => {
 
   test('request failure, retry with filters kept, malformed response, stale data', async () => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); localStorage.setItem('cr_detail', '3'); });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
     const p = await ctx.newPage();
     let mode = 'fail';
     await p.route('**/api/submissions', route => mode === 'fail'
@@ -838,7 +792,7 @@ describe('safe rendering', () => {
   ];
   test('injection-like API strings render as literal text everywhere', async () => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); localStorage.setItem('cr_detail', '3'); });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
     const p = await ctx.newPage();
     await p.route('**/api/submissions', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }));
     await p.goto(h.baseUrl + '/');
@@ -946,8 +900,8 @@ describe('question panel', () => {
 describe('URL state and Back/Forward', () => {
   test('category and college views are shareable and Back/Forward restore them', async () => {
     const p = await page();
-    await p.click('[data-schools="UCs"]');
-    await p.click('[data-schools="CSUs"]');
+    await pickSchools(p, 'UCs');
+    await pickSchools(p, 'CSUs');
     assert.equal(new URL(p.url()).searchParams.get('schools'), 'CSUs');
     await p.goBack();
     await p.waitForFunction(() => document.querySelector('[data-schools="UCs"]').getAttribute('aria-pressed') === 'true');
@@ -955,8 +909,8 @@ describe('URL state and Back/Forward', () => {
     await p.waitForFunction(() => document.querySelector('[data-schools="CSUs"]').getAttribute('aria-pressed') === 'true');
     // Leaving an empty category with Back must restore the previous one
     // (Trade has no submissions in the synthetic data).
-    await p.click('[data-schools="UCs"]');
-    await p.click('[data-schools="Trade"]');
+    await pickSchools(p, 'UCs');
+    await pickSchools(p, 'Trade');
     assert.match(await p.textContent('#chart-main .chart-empty p'), /No submissions in the Trade category/);
     await p.goBack();
     await p.waitForFunction(() => document.querySelector('[data-schools="UCs"]').getAttribute('aria-pressed') === 'true');
@@ -976,7 +930,7 @@ describe('URL state and Back/Forward', () => {
 describe('restored public fields (operator decision 2026-10-17)', () => {
   test('cards and dot details show exact rank, first-gen, recruited and extracurriculars', async () => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); localStorage.setItem('cr_detail', '3'); });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
     const p = await ctx.newPage();
     const row = { id: 1, session_id: 'g1', college_name: 'Synthetic State', grad_year: 2026, gpa: 3.5, gpa_weighted: 4.0,
       class_rank: '12', major: 'Biology', decision: 'Accepted', decision_type: 'RD', school_type: 'University',
@@ -999,16 +953,13 @@ describe('restored public fields (operator decision 2026-10-17)', () => {
 });
 
 describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
-  test('Detailed shows the cohort and the warning above the chart; Simple uses the lede', async () => {
-    const p = await page({ detail: '2', path: '/?schools=T20' });
+  test('the cohort and the warning sit above the chart; the lede introduces the page', async () => {
+    const p = await page({ path: '/?schools=T20' });
     const line = p.locator('#chart-scope');
-    assert.ok(await line.isVisible(), 'scope line visible in Detailed');
-    // Since Dec 5 the page title gives the class; this line gives the narrower group.
+    assert.ok(await line.isVisible(), 'scope line visible');
     assert.match(await line.textContent(), /\d+ students? who applied to a top-20 college · shared voluntarily/);
     const n = +(await line.textContent()).match(/(\d+) student/)[1];
     assert.equal(/Too few reports to draw a conclusion/.test(await line.textContent()), n < 5);
-    await p.click('[data-detail-set="1"]');
-    assert.equal(await line.isVisible(), false, 'hidden in Simple, where the lede says it');
     assert.match(await p.textContent('#lede'), /Class of 2026, shared voluntarily/);
     assert.deepEqual(p.errors, []);
     await p.context().close();
@@ -1018,12 +969,11 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
 describe('first screen (Dec 4 audit follow-up)', () => {
   for (const viewport of [{ width: 375, height: 812 }, { width: 1440, height: 900 }]) {
     test(`at ${viewport.width}px a fresh visit can search and enter a GPA right away`, async () => {
-      const p = await page({ detail: '1', viewport });
-      for (const id of ['college-search', 'slm-gpa', 'slm-toggle']) assert.ok(await p.isVisible('#' + id), id + ' visible in Simple');
+      const p = await page({ viewport });
+      for (const id of ['college-search', 'slm-gpa', 'slm-toggle']) assert.ok(await p.isVisible('#' + id), id + ' visible');
       const box = await p.locator('#college-search').boundingBox();
       assert.ok(box.y + box.height < viewport.height, 'search is on the first screen');
       await p.fill('#college-search', 'SJSU');
-      await p.waitForFunction(() => document.documentElement.dataset.detail === '2');
       await p.waitForSelector('#chart-main .c-row:not(.c-axis) .c-name');
       const names = await p.$$eval('#chart-main .c-row:not(.c-axis) .c-name span', n => n.map(x => x.textContent));
       assert.ok(names.length && names.every(n => /San Jose State/.test(n)), names.join(', '));
@@ -1036,7 +986,7 @@ describe('first screen (Dec 4 audit follow-up)', () => {
 
 describe('college rows and details (Dec 4 audit follow-up #2)', () => {
   test('a tap anywhere on a row opens the college; a tap on a mark shows that decision', async () => {
-    const p = await page({ detail: '2', viewport: { width: 375, height: 812 } });
+    const p = await page({ viewport: { width: 375, height: 812 } });
     const row = p.locator('#chart-main .c-row[data-kind="college"]').first();
     const name = await row.locator('.c-name > span').textContent();
     assert.equal(await row.locator('.c-go').count(), 1, 'a visible cue that the row opens');
@@ -1053,7 +1003,7 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
   });
 
   test('details lead with how many reports and what they said', async () => {
-    const p = await page({ detail: '2' });
+    const p = await page();
     const names = await p.$$eval('#chart-main .c-row[data-kind="college"] .c-name > span', n => n.map(x => x.textContent));
     await p.click('#chart-main .c-row[data-kind="college"] .c-name');
     const lead = await p.textContent('#college-modal-content .modal-lead');
@@ -1067,28 +1017,25 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
   });
 
   test('the SAT chart says how many reports at a college include an SAT', async () => {
-    const p = await page({ detail: '2', path: '/?chart=sat' });
+    const p = await page({ path: '/?chart=sat' });
     const subs = await p.$$eval('#chart-main .c-sub', n => n.map(x => x.textContent));
     assert.ok(subs.length, 'some colleges have reports without an SAT');
     subs.forEach(s => { const [, a, b] = s.match(/^(\d+) of (\d+) reports include SAT$/); assert.ok(+a < +b, s); });
     await p.context().close();
   });
 
-  test('Compare and the table are in Detailed, not in Simple', async () => {
-    const p = await page({ detail: '2' });
+  test('Compare and the table are always there', async () => {
+    const p = await page();
     assert.ok(await p.isVisible('#compare-open'));
     assert.ok(await p.isVisible('.chart-table-wrap summary'));
     assert.equal(await p.textContent('.chart-table-wrap summary'), 'View as a table');
-    await p.click('[data-detail-set="1"]');
-    assert.equal(await p.isVisible('#compare-open'), false);
-    assert.equal(await p.isVisible('.chart-table-wrap summary'), false);
     await p.context().close();
   });
 });
 
 describe('chart scope and sample sizes (Dec 5 review)', () => {
   test('a search makes the legend and count describe only the colleges shown', async () => {
-    const p = await page({ detail: '2', path: '/?q=sjsu' });
+    const p = await page({ path: '/?q=sjsu' });
     const dots = await p.$$eval('#chart-main .chart-dot', d => d.length);
     const legend = await p.$$eval('#legend .legend-item b', b => b.reduce((s, x) => s + +x.textContent, 0));
     assert.equal(legend, dots, 'legend totals equal the marks drawn');
@@ -1100,7 +1047,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
   });
 
   test('a school outside the chosen category is one tap away, search kept', async () => {
-    const p = await page({ detail: '2', path: '/?q=sjsu&schools=UCs' });
+    const p = await page({ path: '/?q=sjsu&schools=UCs' });
     await p.click('.chart-empty button:has-text("Show San Jose State in All colleges")');
     await p.waitForSelector('#chart-main .c-row:not(.c-axis)');
     assert.deepEqual(await p.$$eval('#chart-main .c-row:not(.c-axis) .c-name', n => n.map(x => x.textContent.trim())), ['San Jose State']);
@@ -1110,7 +1057,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
   });
 
   test('college details list each report and say how many reported each score', async () => {
-    const p = await page({ detail: '2', path: '/?q=sjsu' });
+    const p = await page({ path: '/?q=sjsu' });
     await p.click('#chart-main .c-row:not(.c-axis) .c-name');
     await p.waitForSelector('#college-modal.open');
     const lead = await p.textContent('.modal-lead');
@@ -1123,7 +1070,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
   });
 
   test('Compare puts the number of reports beside each range', async () => {
-    const p = await page({ detail: '2' });
+    const p = await page();
     await p.click('#compare-open');
     await p.waitForSelector('.cmp-table');
     const rows = await p.$$eval('.cmp-table tbody th', t => t.map(x => x.textContent));
@@ -1133,7 +1080,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
   });
 
   test('on a 390×844 phone the first college row is fully above the bottom bar', async () => {
-    const p = await page({ detail: '2', viewport: { width: 390, height: 844 } });
+    const p = await page({ viewport: { width: 390, height: 844 } });
     const { row, bar } = await p.evaluate(() => ({
       row: document.querySelector('#chart-main .c-row:not(.c-axis)').getBoundingClientRect().bottom,
       bar: document.querySelector('.views').getBoundingClientRect().top,
@@ -1145,7 +1092,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
 
 describe('Chart / Table and one suggestion per college (Dec 5 review, second pass)', () => {
   test('Table puts the table where the chart was, and Chart brings it back', async () => {
-    const p = await page({ detail: '2' });
+    const p = await page();
     const names = () => p.$$eval('#chart-table tbody th button', b => b.map(x => x.textContent));
     await p.click('[data-chart-view="table"]');
     assert.equal(await p.isVisible('#chart-main'), false);
@@ -1160,7 +1107,7 @@ describe('Chart / Table and one suggestion per college (Dec 5 review, second pas
   });
 
   test('on a phone the table fits without sideways scrolling', async () => {
-    const p = await page({ detail: '2', viewport: { width: 390, height: 844 } });
+    const p = await page({ viewport: { width: 390, height: 844 } });
     await p.click('[data-chart-view="table"]');
     const { sw, cw } = await p.$eval('#chart-table', e => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     assert.ok(sw <= cw + 1, `table ${sw}px in ${cw}px`);
@@ -1181,29 +1128,86 @@ describe('Chart / Table and one suggestion per college (Dec 5 review, second pas
 });
 
 describe('results first screen, design pass (Dec 5)', () => {
-  test('a visible title with the class size; At a glance lives on Numbers', async () => {
-    const p = await page({ detail: '2' });
+  test('a visible title with the class size; At a glance lives on Statistics', async () => {
+    const p = await page();
     assert.ok(await p.isVisible('#results-title'));
     assert.match(await p.textContent('#page-cohort'), /^\d+ students? shared their results$/);
     assert.equal(await p.isVisible('#summary'), false, 'not beside the chart');
-    assert.ok(await p.isVisible('.about .share'), 'the actions stay');
+    assert.ok(await p.isVisible('[data-action="share-view"]'), 'Copy link stays on every view');
     await p.click('.nav-link[data-view="numbers"]');
     assert.ok(await p.isVisible('#summary'));
     await p.context().close();
   });
 
-  test('on a phone, View holds the level switch and every outcome is in the legend', async () => {
-    const p = await page({ detail: '2', viewport: { width: 390, height: 844 } });
-    assert.equal(await p.isVisible('#detail'), false);
-    await p.click('#view-toggle');
-    assert.equal(await p.getAttribute('#view-toggle', 'aria-expanded'), 'true');
-    assert.ok(await p.isVisible('#detail'));
+  test('on a phone every outcome is in the legend', async () => {
+    const p = await page({ viewport: { width: 390, height: 844 } });
     for (const b of await p.$$('#legend .legend-item')) assert.ok(await b.isVisible());
     const box = await p.$eval('#legend', e => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     assert.ok(box.sw <= box.cw + 1, 'legend does not scroll sideways');
     assert.match(await p.textContent('#chart-main .c-row:not(.c-axis) .c-count'), /^(\d+ yes · \d+ no|Open admission|None final)$/);
-    await p.click('[data-detail-set="3"]');
-    assert.equal(await p.evaluate(() => document.documentElement.dataset.detail), '3');
+    await p.context().close();
+  });
+});
+
+describe('design system pass (Dec 2026)', () => {
+  test('on a touch phone, tapping a mark low on the screen keeps its details open', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
+    const p = await ctx.newPage();
+    await p.goto(h.baseUrl + '/');
+    await p.waitForSelector('#chart-main .chart-dot');
+    // Bring a mark to the lower part of the screen, where its details pane opens under the finger.
+    const dot = p.locator('#chart-main .c-row[data-kind="college"]').nth(2).locator('.chart-dot').first();
+    // Just above the tab bar: the pane (bottom-anchored) always opens over this spot.
+    const barTop = await p.$eval('.views', e => e.getBoundingClientRect().top);
+    await dot.evaluate((d, y) => { const r = d.getBoundingClientRect(); window.scrollBy(0, r.top - y); }, barTop - 30);
+    await p.waitForTimeout(100);
+    const box = await dot.boundingBox();
+    assert.ok(box.y > barTop - 60, 'mark is low on the screen: ' + box.y);
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await p.waitForTimeout(500);
+    assert.ok(await p.isVisible('#dot-tooltip'), 'details stay open after the tap');
+    assert.ok(await p.$('#dot-tooltip.is-pinned'));
+    await p.touchscreen.tap(20, 200);
+    await p.waitForTimeout(100);
+    assert.equal(await p.isVisible('#dot-tooltip'), false, 'a later tap elsewhere still closes them');
+    await ctx.close();
+  });
+
+  test('"Most applied to" counts students in every figure on its line', async () => {
+    const p = await page({ path: '/?view=numbers' });
+    const rows = await p.$$eval('.bar-row', r => r.map(x => x.querySelector('.bar-val').textContent).filter(t => / applied/.test(t)));
+    assert.ok(rows.length > 2);
+    for (const t of rows) {
+      const [, n, y, no] = t.match(/^(\d+) applied\s*(\d+) yes · (\d+) no$/) || [];
+      assert.ok(n, t);
+      assert.ok(+y + +no <= +n, `yes + no can't exceed the students who applied: ${t}`);
+    }
+    await p.context().close();
+  });
+
+  test('the phone tab bar has height, and focused fields are not hidden under it', async () => {
+    const p = await page({ path: '/?page=submit', viewport: { width: 390, height: 844 }, wait: false });
+    await p.waitForSelector('#cn-0');
+    const bar = await p.$eval('.views', e => e.getBoundingClientRect().height);
+    assert.ok(bar >= 48, 'bar height ' + bar);
+    const pad = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));
+    assert.ok(pad >= bar, `scroll-padding-bottom ${pad} covers the ${bar}px bar`);
+    await p.focus('#f-sat');
+    const r = await p.$eval('#f-sat', e => e.getBoundingClientRect().bottom);
+    const top = await p.$eval('.views', e => e.getBoundingClientRect().top);
+    assert.ok(r <= top, `SAT field (${r}) clears the bar (${top})`);
+    await p.context().close();
+  });
+
+  test('the theme switch says whether dark is on; no tabular figures in decimals', async () => {
+    const p = await page();
+    assert.equal(await p.getAttribute('#theme-toggle', 'aria-pressed'), 'false');
+    await p.click('#theme-toggle');
+    assert.equal(await p.getAttribute('#theme-toggle', 'aria-pressed'), 'true');
+    assert.equal(await p.$eval('meta[name="theme-color"]', m => m.content), '#13120f');
+    // Schibsted's tabular period is full width ("3 . 5"); keep it off axis labels.
+    assert.equal(await p.$eval('#chart-main .c-axis .c-plot span', s => getComputedStyle(s).fontVariantNumeric), 'normal');
     await p.context().close();
   });
 });
