@@ -707,6 +707,8 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
   .form-submit { width: auto; min-width: 16rem; padding: 0 2rem; }
 }
 
+/* On the form itself, the header's "Add your results" would only compete with its buttons. */
+@media (min-width: 681px) { nav:has(.nav-submit[aria-current="page"]) .nav-submit { visibility: hidden; } }
 /* ── College composer ──
    One line to add a college (name, decision, round), over a list where each
    finished college folds to a single line with Edit and Remove. The folded
@@ -736,6 +738,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .cmp-msg { grid-column: 1 / -1; margin: 0; font-size: var(--t-md); font-weight: 500; color: var(--text); }
 .cmp-msg:empty { display: none; }
 .cmp-msg .btn-link { min-height: 0; padding: 0; }
+.has-composer > .apps-total { margin-top: 1.25rem; }
 .cmp-tally { margin: 1.4rem 0 0; font-size: var(--t-md); color: var(--text-2); }
 .cmp-tally:empty { display: none; }
 .cmp-tally b { color: var(--text); font-weight: 600; }
@@ -838,6 +841,9 @@ footer strong { font-weight: 600; }
   .views .nav-link, .nav-submit { flex: 1; justify-content: center; text-align: center; font-size: var(--t-sm); line-height: 1.15; white-space: normal; padding: 0 .25rem; }
   .views .nav-link[aria-current="page"]::after { top: 0; bottom: auto; left: 20%; right: 20%; border-radius: 0 0 2px 2px; }
   .nav-submit { font-size: .75rem !important; white-space: nowrap !important; letter-spacing: -.01em; padding: 0 .55rem 0 .3rem !important; }
+  /* The one action in the tab bar looks like one. */
+  .nav-submit { background: var(--ink-btn) !important; color: var(--on-ink) !important; }
+  .nav-submit[aria-current="page"] { background: var(--surface) !important; color: var(--text) !important; }
   .nav-submit[aria-current="page"] { box-shadow: inset 0 2px 0 var(--text), 0 -1px 0 var(--line-2); }
   .c-axis { top: 0; }
   .top, .layout, .load-status, .saved-note { padding-left: 1rem; padding-right: 1rem; }

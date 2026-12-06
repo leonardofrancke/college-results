@@ -1826,7 +1826,7 @@ const STUDENT_SORTS = {
   yes:      { label: "Yes's",        dir: 'desc', get: g => g.colleges.filter(c => c.decision === 'Accepted').length },
 };
 const STUDENT_FLAGS = {
-  no:          { label: "Got a no",     test: g => g.colleges.some(c => c.decision === 'Rejected') },
+  no:          { label: "Has a rejection",     test: g => g.colleges.some(c => c.decision === 'Rejected') },
   waitlist:    { label: 'Waitlisted',   test: g => g.colleges.some(c => c.decision === 'Waitlisted') },
   scholarship: { label: 'Scholarship',  test: g => g.colleges.some(c => c.scholarship === 'yes') },
   first:       { label: 'First-gen',    test: g => g.first_gen === 'yes' },
@@ -2090,7 +2090,7 @@ function renderStatsInline(allRows) {
   document.getElementById('stats-heading').textContent = activeCollegeFilter === 'All' ? 'Statistics' : `Statistics: ${scope}`;
   const students = nStudents(data);
   document.getElementById('stats-scope-note').textContent =
-    `Based on ${fmtN(students)} student${students !== 1 ? 's' : ''} and ${fmtN(data.length)} decision${data.length !== 1 ? 's' : ''}${slmFilter ? ` matching ${slmParts().map(p => p.text).join(', ')}` : ''}. Percentages appear only when at least ${MIN_RATE_N} different students are behind them, so one student with many applications can't make a trend.`;
+    `Based on ${fmtN(students)} student${students !== 1 ? 's' : ''} and ${fmtN(data.length)} decision${data.length !== 1 ? 's' : ''}${slmFilter ? ` matching ${slmParts().map(p => p.text).join(', ')}` : ''}. Percentages appear only when at least ${MIN_RATE_N} different students are behind them, so one student with many applications can't make a trend. Under ${WIDE_N} students, a bracket and "could be" show how far chance alone could move the figure.`;
 
   const name = displayNamer(data);
   const isYes = r => r.decision === 'Accepted';
@@ -2458,6 +2458,10 @@ function initComposer() {
   tally.className = 'cmp-tally'; tally.id = 'cmp-tally';
   list.before(tally);
   host.classList.add('has-composer');
+  // "How many did you apply to?" is about the whole list, so it follows it
+  // rather than standing between the student and their first college.
+  const apps = host.querySelector('.apps-total'), addRow = host.querySelector('.form-add-row');
+  if (apps && addRow) addRow.before(apps);
   const name = box.querySelector('#cmp-name'), sug = box.querySelector('#cmp-sug');
   let opts = [], at = -1;
   const showSug = () => {

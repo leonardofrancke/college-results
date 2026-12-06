@@ -777,7 +777,7 @@ describe('scope, empty states, errors', () => {
 
   test('statistics say what they are based on', async () => {
     const p = await page();
-    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ decisions\. Percentages appear only when at least 5 different students are behind them, so one student with many applications can't make a trend\.$/);
+    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ decisions\. Percentages appear only when at least 5 different students are behind them, so one student with many applications can't make a trend\. Under 30 students, a bracket and "could be" show how far chance alone could move the figure\.$/);
     await p.fill('#slm-gpa', '3.4');
     await p.waitForSelector('.slm-chip');
     assert.match(await p.textContent('#stats-scope-note'), /matching GPA 3\.10 to 3\.70/);
