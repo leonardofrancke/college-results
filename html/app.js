@@ -741,7 +741,10 @@ function renderSummary(rows) {
   lede.textContent = '';
   if (!n) lede.textContent = el.textContent;
   else {
-    lede.append(`${n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : ''}Where Live Oak students applied and what each college decided, as shared voluntarily by ${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''} (${answers} decision${answers !== 1 ? 's' : ''}). It's a record of what happened, not anyone's odds.`);
+    const few = n < MIN_RATE_N ? 'Too few reports to draw a conclusion. ' : '', who = `${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' like you' : ''}`;
+    // Phones get the short version, so the first college still shows above the tab bar.
+    lede.append(Object.assign(document.createElement('span'), { className: 'lede-long', textContent: `${few}Where Live Oak students applied and what each college decided, as shared voluntarily by ${who} (${answers} decision${answers !== 1 ? 's' : ''}). It's a record of what happened, not anyone's odds.` }),
+      Object.assign(document.createElement('span'), { className: 'lede-short', textContent: `${few}Shared voluntarily by ${who}. A record of what happened, not anyone's odds.` }));
     lede.append(Object.assign(document.createElement('span'), { className: 'lede-how', textContent: ` Each dot is one decision, placed by that student's ${METRICS[activeChartType].label}.` }));
   }
   document.getElementById('page-meta').textContent =
@@ -921,7 +924,7 @@ function stripSvg(rows, W, withAxis) {
   let s = m.ticks.map(t => `<line class="c-grid" x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="0" y2="${H}"/>`).join('');
   if (slmFilter && slmFilter.gpa) s += `<line class="c-youline" x1="${x(slmFilter.gpa.v).toFixed(1)}" x2="${x(slmFilter.gpa.v).toFixed(1)}" y1="0" y2="${H}"/>`;
   const acc = pts.filter(p => p.r.decision === 'Accepted').map(p => p.x);
-  if (acc.length >= 5) s += `<line class="c-range" x1="${Math.min(...acc).toFixed(1)}" x2="${Math.max(...acc).toFixed(1)}" y1="${cy}" y2="${cy}"/>`;
+  if (acc.length >= 5 && !rows.every(isOpenAdmission)) s += `<line class="c-range" x1="${Math.min(...acc).toFixed(1)}" x2="${Math.max(...acc).toFixed(1)}" y1="${cy}" y2="${cy}"/>`;
   s += pts.map(p => dotSvg(p.r.decision, p.x.toFixed(1), (cy + p.dy).toFixed(1), R, `class="strip-dot d-${PILL_CLASS[p.r.decision] ? p.r.decision : 'none'}"`)).join('');
   s += stackLabels(ext.labels, cy, R);
   if (withAxis) s += m.ticks.map(t => `<text class="strip-tick" x="${x(t).toFixed(1)}" y="${H + 16}" text-anchor="middle">${m.fmt(t)}</text>`).join('');
@@ -1088,7 +1091,7 @@ function buildChart(opts) {
     m.ticks.forEach(t => { const tx = x(t).toFixed(1); s += `<line class="c-grid" x1="${tx}" x2="${tx}" y1="0" y2="${H}"/>`; });
     // The admitted range only for one college with 5+ acceptances: a single
     // low admit is not a floor, and a kind of school mixes many colleges.
-    if (acc.length >= 5 && g.kind !== 'type') {
+    if (acc.length >= 5 && g.kind !== 'type' && !open) {
       const xs = acc.map(p => p.x), lo = Math.min(...xs), hi = Math.max(...xs);
       if (hi - lo > 1) s += `<line class="c-range" x1="${lo.toFixed(1)}" x2="${hi.toFixed(1)}" y1="${cy}" y2="${cy}"/>`;
     }
@@ -1368,8 +1371,8 @@ function showTooltip(r, pos) {
   if (r.gpa_weighted) facts.push(`Weighted ${(+r.gpa_weighted).toFixed(2)}`);
   if (r.sat) facts.push(`SAT ${r.sat}`);
   if (r.act) facts.push(`ACT ${r.act}`);
-  if (r.class_rank) facts.push(`Rank ${r.class_rank}`);
-  if (r.essay_rating) facts.push(`Essay ${r.essay_rating}/5`);
+  if (r.class_rank) facts.push(`Class rank ${r.class_rank}`);
+  if (r.essay_rating) facts.push(`Own essay rating ${r.essay_rating}/5`);
   const fl = el('div', 'tip-facts');
   facts.forEach(f => fl.appendChild(el('span', null, f)));
   tip.appendChild(fl);
@@ -1436,7 +1439,8 @@ function openCollegeDetail(name, opts) {
     <div class="bar-row"><div class="bar-label">${capital(DECISION_NOUN[d][1])}</div><div class="bar-track" aria-hidden="true"><div class="bar-fill b-${d}" style="width:${n / total * 100}%"></div></div><div class="bar-val">${n}</div></div>`).join('');
   const facts = [['gpa', 'Unweighted GPA', 2], ['gpa_weighted', 'Weighted GPA', 2], ['sat', 'SAT', 0]].map(([k, label, dg]) => {
     const a = rangeText(acc, k, dg);
-    return a ? `<tr><th scope="row">${label}</th><td>${a.range}</td><td>${a.avg}</td><td class="n">${a.n} of ${acc.length}</td></tr>` : '';
+    // An average needs at least MIN_RATE_N students behind it.
+    return a ? `<tr><th scope="row">${label}</th><td>${a.range}</td>${acc.length >= MIN_RATE_N ? `<td>${a.n >= MIN_RATE_N ? a.avg : '<span class="none">–</span>'}</td>` : ''}<td class="n">${a.n} of ${acc.length}</td></tr>` : '';
   }).join('');
   // Each report on its own line: the chart's dots are too small to be the only way in.
   const fmt = (v, d) => { const x = parseFloat(v); return isNaN(x) ? '<span class="none">–</span>' : x.toFixed(d); };
@@ -1447,12 +1451,12 @@ function openCollegeDetail(name, opts) {
   document.getElementById('college-modal-content').innerHTML = `
     <h2 id="college-modal-title" tabindex="-1">${escHtml(shownName)}</h2>
     <p class="modal-lead"><b>${total} report${total !== 1 ? 's' : ''}</b>${[...DECISION_ORDER.map(d => [d, rows.filter(r => r.decision === d).length]).filter(x => x[1]).map(([d, n]) => ` · ${n} ${d.toLowerCase()}`), t.missing ? ` · ${t.missing} with no decision` : ''].join('')}</p>
-    <p class="modal-rate">${t.n ? `${admitted(t.yes, t.n)} admitted among final decisions` : 'No final decisions yet'}.${escHtml(scopeText())}</p>
+    <p class="modal-rate">${rows.every(isOpenAdmission) ? 'Open admission: community colleges take everyone who applies, so a yes here says nothing about grades' : t.n ? `${admitted(t.yes, t.n)} admitted among final decisions` : 'No final decisions yet'}.${escHtml(scopeText())}</p>
     <div class="modal-acts"><button type="button" class="btn-quiet btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button><button type="button" class="btn-quiet" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`}</button></div>
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} Live Oak report${total !== 1 ? 's' : ''}. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
     <div class="modal-section"><h3>Decisions</h3>${bars}</div>
-    ${facts ? `<div class="modal-section"><h3>Admitted students</h3><table class="mini-table"><thead><tr><td></td><th scope="col">Range</th><th scope="col">Average</th><th scope="col">Reported by</th></tr></thead><tbody>${facts}</tbody></table></div>` : ''}
+    ${facts ? `<div class="modal-section"><h3>Admitted students</h3><table class="mini-table"><thead><tr><td></td><th scope="col">${acc.length === 1 ? 'Value' : 'Range'}</th>${acc.length >= MIN_RATE_N ? '<th scope="col">Average</th>' : ''}<th scope="col">Reported by</th></tr></thead><tbody>${facts}</tbody></table></div>` : ''}
     ${decisionList}
     <p class="scope-note">Reports Live Oak students chose to share. <a href="/methodology.html">How these numbers work</a></p>`;
   _openCollegeName = shownName;
@@ -1519,7 +1523,7 @@ function renderCompare() {
   const range = (c, k, d) => { const a = rangeText(c.acc, k, d); return a ? a.range + nOf(a.n) : null; };
   const round = (c, types) => { const t = tally(c.rows.filter(x => types.includes(x.decision_type))); return t.n ? admitted(t.yes, t.n) : null; };
   const lines = [
-    ['Admitted (of decided)', c => { const t = tally(c.rows); return t.n ? admitted(t.yes, t.n) : null; }],
+    ['Admitted (of decided)', c => { if (c.rows.length && c.rows.every(isOpenAdmission)) return 'Open admission'; const t = tally(c.rows); return t.n ? admitted(t.yes, t.n) : null; }],
     ['Waitlists', c => count(c, r => r.decision === 'Waitlisted') || null],
     ['Rejections', c => count(c, r => r.decision === 'Rejected') || null],
     ['Pending', c => count(c, r => r.decision === 'Pending') || null],
@@ -1842,7 +1846,10 @@ function syncStudentControls(rows) {
   const groups = groupStudents(rows);
   document.getElementById('stu-flags').querySelectorAll('[data-flag]').forEach(b => {
     b.setAttribute('aria-pressed', stu.flags.includes(b.dataset.flag) ? 'true' : 'false');
-    b.querySelector('.n').textContent = groups.filter(STUDENT_FLAGS[b.dataset.flag].test).length;
+    const n = groups.filter(STUDENT_FLAGS[b.dataset.flag].test).length;
+    b.querySelector('.n').textContent = n;
+    // A filter nobody in view matches would only ever empty the list.
+    b.hidden = !n && !stu.flags.includes(b.dataset.flag);
   });
   document.querySelectorAll('[data-sort]').forEach(b => {
     const on = b.dataset.sort === stu.sort;
@@ -1891,7 +1898,7 @@ function renderEntries(rows) {
   el.innerHTML = groups.slice(0, shown).map((g, i) => {
     const real = g.colleges.filter(c => !isNoCollege(c)), yes = real.filter(c => c.decision === 'Accepted').length;
     const sortVal = { act: e(g.act) || '<i>–</i>' }[sk];
-    const bits = [g.act ? `ACT ${e(g.act)}` : '', g.class_rank ? `Rank ${e(g.class_rank)}` : '', g.essay_rating ? `Essay ${e(g.essay_rating)}/5` : '', g.first_gen === 'yes' ? 'First-gen' : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('');
+    const bits = [g.act ? `ACT ${e(g.act)}` : '', g.class_rank ? `Class rank ${e(g.class_rank)}` : '', g.essay_rating ? `Own essay rating ${e(g.essay_rating)}/5` : '', g.first_gen === 'yes' ? 'First-gen' : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('');
     // One column per outcome, always in the same order and always present, so
     // a rejection gets the same room as an acceptance and students can be read
     // across. On narrow screens empty outcomes fold away and each group keeps
@@ -2002,7 +2009,7 @@ function renderFacts(allRows) {
     const t = by.reduce((s, x) => s + x[1], 0), [top, n] = by[0];
     const noun = { 'Community college': 'community college', CSU: 'a CSU', UC: 'a UC', 'Private 4-year': 'a private college', 'Public (out of state)': 'a public college in another state', 'Trade school': 'a trade school' };
     const placed = going.filter(r => destOf(r) !== 'Trade school'), home = uniq(placed.filter(isInState)), all = uniq(placed);
-    _leads.enrolling = `${areOf(n, t)} going to ${noun[top]}${all ? `, and ${areOf(home, all).toLowerCase()} staying in California` : ''}.`;
+    _leads.enrolling = `Of the ${t} student${t !== 1 ? 's' : ''} who said where they're enrolling, ${n} ${n === 1 ? 'is' : 'are'} going to ${noun[top]}${all ? ` and ${home} ${home === 1 ? 'is' : 'are'} staying in California` : ''}.`;
   }
   const majors = new Map(), seen = new Set();
   data.forEach(r => {

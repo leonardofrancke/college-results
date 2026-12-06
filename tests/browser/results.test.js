@@ -940,7 +940,7 @@ describe('restored public fields (operator decision 2026-10-17)', () => {
     await p.goto(h.baseUrl + '/');
     await p.waitForSelector('#chart-main svg');
     const card = await p.textContent('#entries');
-    assert.ok(card.includes('Rank 12'));
+    assert.ok(card.includes('Class rank 12'));
     assert.ok(card.includes('First-gen'));
     assert.ok(card.includes('Recruited'));
     assert.ok(card.includes('Synthetic robotics club <b>lead</b>'), 'EC text shown literally');
@@ -948,7 +948,7 @@ describe('restored public fields (operator decision 2026-10-17)', () => {
     assert.match(await p.$eval('.entry-ecs p', e => e.textContent), /lead<\/b>\nChoir/, 'line break kept');
     await p.click('#chart-main .chart-dot');
     const tip = await p.textContent('#dot-tooltip');
-    for (const t of ['Rank 12', 'First-generation student', 'Recruited', 'Extracurriculars']) assert.ok(tip.includes(t), t);
+    for (const t of ['Class rank 12', 'First-generation student', 'Recruited', 'Extracurriculars']) assert.ok(tip.includes(t), t);
     await ctx.close();
   });
 });
@@ -1012,7 +1012,7 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
     const n = +lead.match(/^(\d+)/)[1];
     const parts = [...lead.matchAll(/· (\d+) /g)].reduce((s, m) => s + +m[1], 0);
     assert.equal(parts, n, 'the parts add up to the reports');
-    assert.match(await p.textContent('#college-modal-content .modal-rate'), /admitted among final decisions|No final decisions yet/);
+    assert.match(await p.textContent('#college-modal-content .modal-rate'), /admitted among final decisions|No final decisions yet|^Open admission/);
     assert.ok(names.length);
     await p.context().close();
   });
