@@ -32,7 +32,7 @@ async function page(opts = {}) {
   return p;
 }
 const statsText = p => p.$eval('#stats-inline', el => el.textContent);
-// Kinds of school sit in the Filters panel (Dec 2026); open it first.
+// Kinds of school sit behind "Get more precise" (Dec 2026); open it first.
 async function pickSchools(p, key) {
   if (!(await p.isVisible('#college-filter-bar'))) await p.click('#slm-toggle');
   await p.click(`[data-schools="${key}"]`);
@@ -244,6 +244,81 @@ describe('keyboard, names and states', () => {
     assert.ok(v < 3.25 && v > 1, 'dragged to ' + v);
     assert.equal(await p.$$eval('.slm-chip', c => c.length), 1);
     assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+});
+
+describe('slider, sorting and question box (Dec 6 feedback)', () => {
+  const drag = async (p, dx) => {
+    const b = await p.locator('.c-you').boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 4 });
+    await p.mouse.up();
+  };
+
+  test('one click on a set "You" turns it off', async () => {
+    const p = await page();
+    await drag(p, -60);
+    assert.equal(await p.$$eval('.slm-chip', c => c.length), 1);
+    await p.click('.c-you');
+    assert.equal(await p.inputValue('#slm-gpa'), '');
+    assert.equal(await p.$$eval('.slm-chip', c => c.length), 0);
+    assert.equal(await p.getAttribute('.c-you', 'aria-valuetext'), 'Not set');
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+
+  test('a dragged value stays on Colleges; a typed one follows to other tabs', async () => {
+    const p = await page();
+    await drag(p, -60);
+    await p.click('.nav-link[data-view="students"]');
+    assert.equal(await p.inputValue('#slm-gpa'), '');
+    assert.equal(await p.textContent('#entries-heading'), 'Every student');
+    await p.click('.nav-link[data-view="colleges"]');
+    await p.fill('#slm-gpa', '3.5');
+    await p.press('#slm-gpa', 'Enter');
+    await drag(p, -20);
+    await p.click('.nav-link[data-view="students"]');
+    assert.notEqual(await p.inputValue('#slm-gpa'), '');
+    assert.match(await p.textContent('#entries-heading'), /in your range/);
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+  });
+
+  test('equal GPAs are ordered by weighted GPA, in the same direction', async () => {
+    const p = await page({ path: '/?view=students&by=gpa' });
+    const check = async sign => {
+      const rows = await p.evaluate(() => studentsInView(viewRows()).map(g => [numOf(g, 'gpa'), numOf(g, 'gpa_weighted')]));
+      let ties = 0;
+      rows.slice(1).forEach(([gpa, w], i) => {
+        const [pg, pw] = rows[i];
+        if (gpa === null || gpa !== pg) return;
+        ties++;
+        if (w !== null) assert.ok(pw !== null && (w - pw) * sign >= 0, `${pg}: ${pw} before ${w}`);
+      });
+      assert.ok(ties > 0, 'fixture has tied GPAs');
+    };
+    await check(-1);
+    await p.click('#stu-dir');
+    await check(1);
+    await p.context().close();
+  });
+
+  test('the question box closes on an outside click or Escape, keeping the draft', async () => {
+    const p = await page();
+    const open = () => p.$eval('#chat-panel', el => el.classList.contains('open'));
+    await p.click('#chat-fab');
+    await p.fill('#chat-input', 'draft');
+    await p.click('#chat-panel');
+    assert.equal(await open(), true);
+    await p.click('#results-title');
+    assert.equal(await open(), false);
+    await p.click('#chat-fab');
+    assert.equal(await p.inputValue('#chat-input'), 'draft');
+    await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Escape');
+    assert.equal(await open(), false);
     await p.context().close();
   });
 });

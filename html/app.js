@@ -1202,9 +1202,21 @@ function buildChart(opts) {
 
 // ── "You" on the axis ──────────────────────────────────────────────────────
 // A slider: drag it, or use the arrow keys. While dragging, rows hold still and
-// marks brighten or fade; letting go applies the filter to the whole page.
+// marks brighten or fade; letting go applies the filter. A click without a drag
+// turns it off. A value set here lasts only while the Colleges tab is open; one
+// typed into a field follows the student to every tab.
 let _dragging = false, _axis = null;
-function youInput() { onlyOneGpa(YOU[activeChartType].kind); return document.getElementById('slm-' + YOU[activeChartType].kind); }
+function youInput() { return document.getElementById('slm-' + YOU[activeChartType].kind); }
+function claimYouInput() {
+  const inp = youInput();
+  onlyOneGpa(YOU[activeChartType].kind);
+  if (!inp.value) inp.dataset.dragged = '1';
+  return inp;
+}
+function dropDragged() {
+  document.querySelectorAll('[data-dragged]').forEach(inp => { inp.value = ''; delete inp.dataset.dragged; });
+  applySlm();
+}
 // Weighted and unweighted are two ways to say the same thing, so setting one
 // replaces the other.
 function onlyOneGpa(kind) {
@@ -1223,32 +1235,38 @@ function addYouHandle(host, you, m, x) {
   b.dataset.focusKey = 'you';
   b.style.left = x(v).toFixed(1) + 'px';
   b.textContent = you ? `You ${sat ? v : v.toFixed(2)}` : `Your ${conf.name}`;
-  if (!you) b.title = `Drag to set your ${conf.name}`;
+  b.title = you ? 'Click to turn off, drag to move' : `Drag to set your ${conf.name}`;
   host.appendChild(b);
   const fmt = n => sat ? String(Math.round(n / 10) * 10) : (Math.round(n * 20) / 20).toFixed(2);
   const clamp = n => Math.min(m.max, Math.max(m.min, n));
+  const turnOff = () => {
+    youInput().value = '';
+    applySlm();
+    const h = document.querySelector('#chart-main .c-you'); if (h) h.focus({ preventScroll: true });
+  };
   b.addEventListener('keydown', e => {
+    if (you && ['Enter', ' ', 'Delete', 'Backspace'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); turnOff(); return; }
     const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
     if (!step) return;
     e.preventDefault(); e.stopPropagation();
-    youInput().value = fmt(clamp(v + (you ? step * (sat ? 10 : .05) : 0)));
+    claimYouInput().value = fmt(clamp(v + (you ? step * (sat ? 10 : .05) : 0)));
     applySlm();
   });
   b.addEventListener('pointerdown', e => {
     if (e.button) return;
     e.preventDefault();
     const box = host.getBoundingClientRect(), inp = youInput(), x0 = e.clientX;
-    // Unset, a plain click only moves to the GPA field: a value is set by
-    // dragging (or typing), never by a click that meant something else.
-    let started = !!you;
+    // A value is set or moved only by dragging. A plain click turns a set one
+    // off, or, when unset, moves to its field.
+    let started = false;
     const begin = px => {
       started = true; _dragging = true;
+      claimYouInput();
       inp.value = fmt(clamp(_axis.inv(px)));
       slmFilter = readSlm().filter;
       buildChart();
       document.body.classList.add('is-dragging');
     };
-    if (started) begin(e.clientX - box.left);
     const paint = px => {
       const val = +fmt(clamp(_axis.inv(px))), range = +document.getElementById(`slm-${conf.kind}-range`).value;
       inp.value = fmt(val);
@@ -1263,15 +1281,14 @@ function addYouHandle(host, you, m, x) {
       if (!started) { if (Math.abs(ev.clientX - x0) < 4) return; begin(ev.clientX - box.left); }
       paint(ev.clientX - box.left);
     };
-    const up = () => {
+    const up = ev => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      if (!started) { inp.focus(); return; }
+      if (!started) { if (ev.type === 'pointerup') { if (you) turnOff(); else inp.focus(); } return; }
       _dragging = false; document.body.classList.remove('is-dragging');
       slmFilter = null; applySlm();
       const h = document.querySelector('#chart-main .c-you'); if (h) h.focus({ preventScroll: true });
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    if (started) paint(e.clientX - box.left);
   });
 }
 
@@ -1878,7 +1895,7 @@ function renderYou(rows) {
 const numOf = (g, k) => { const v = parseFloat(g[k]); return isNaN(v) ? null : v; };
 const STUDENT_SORTS = {
   shared:   { label: 'Order shared', dir: 'desc', get: null },
-  gpa:      { label: 'GPA',          dir: 'desc', get: g => numOf(g, 'gpa') },
+  gpa:      { label: 'GPA',          dir: 'desc', get: g => numOf(g, 'gpa'), then: g => numOf(g, 'gpa_weighted') },
   weighted: { label: 'Weighted GPA', dir: 'desc', get: g => numOf(g, 'gpa_weighted') },
   sat:      { label: 'SAT',          dir: 'desc', get: g => numOf(g, 'sat') },
   act:      { label: 'ACT',          dir: 'desc', get: g => numOf(g, 'act') },
@@ -1905,8 +1922,9 @@ function studentsInView(rows) {
   if (s.get) {
     const sign = stu.dir === 'asc' ? 1 : -1;
     // Students without a value go last, whichever way it's sorted.
-    list = list.map((g, i) => ({ g, i, v: s.get(g) })).sort((a, b) =>
-      (a.v === null) - (b.v === null) || (a.v === null ? 0 : (a.v < b.v ? -1 : a.v > b.v ? 1 : 0) * sign) || a.i - b.i).map(x => x.g);
+    const by = (a, b) => (a === null) - (b === null) || (a === null ? 0 : (a < b ? -1 : a > b ? 1 : 0) * sign);
+    list = list.map((g, i) => ({ g, i, v: s.get(g), t: s.then ? s.then(g) : null })).sort((a, b) =>
+      by(a.v, b.v) || by(a.t, b.t) || a.i - b.i).map(x => x.g);
   }
   return list;
 }
@@ -3037,7 +3055,7 @@ function bindUi() {
     ($('college-filter-bar').querySelector('[aria-pressed="true"]') || $('college-filter-bar').querySelector('button')).focus({ preventScroll: true });
   });
   ['slm-gpa', 'slm-weighted', 'slm-sat'].forEach(id => {
-    $(id).addEventListener('input', () => { if ($(id).value) onlyOneGpa(id.slice(4)); applySlmSoon(); });
+    $(id).addEventListener('input', () => { delete $(id).dataset.dragged; if ($(id).value) onlyOneGpa(id.slice(4)); applySlmSoon(); });
     $(id).addEventListener('change', applySlm);
   });
   ['slm-gpa-range', 'slm-weighted-range', 'slm-sat-range', 'slm-major'].forEach(id => $(id).addEventListener('change', applySlm));
@@ -3147,6 +3165,9 @@ function bindUi() {
   $('chat-close').addEventListener('click', () => toggleChat(false));
   $('chat-send').addEventListener('click', sendChat);
   $('chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+  document.addEventListener('pointerdown', e => {
+    if ($('chat-panel').classList.contains('open') && !$('chat-panel').contains(e.target) && !$('chat-fab').contains(e.target)) toggleChat(false);
+  });
 
   // One Escape handler, in priority order: the open dialog (except the stats
   // notice, which is closed only by "Got it"), then the question panel, then
@@ -3159,7 +3180,7 @@ function bindUi() {
       return;
     }
     const panel = $('chat-panel');
-    if (panel.classList.contains('open') && (panel.contains(document.activeElement) || document.activeElement === $('chat-fab'))) {
+    if (panel.classList.contains('open')) {
       toggleChat(false); $('chat-fab').focus(); return;
     }
     if (_tooltipDot) unpinDot();
@@ -3183,6 +3204,7 @@ function setView(v, opts) {
   if (_targetPage !== 'results') showPage('results');
   else writeUrlState(true);
   syncView();
+  if (v !== 'colleges') dropDragged();
   if (v === 'colleges' && _dataLoadedAt) buildChart();
   if (opts && opts.focus) document.getElementById('results-title').focus();
   window.scrollTo(0, 0);
@@ -3323,6 +3345,7 @@ window.addEventListener('popstate', () => {
   try {
     const state = readStateFromUrl();
     applyUrlState(state);
+    if (view !== 'colleges') dropDragged();
     closeModal('college-modal');
     if (state.page !== _targetPage) showPage(state.page, {fromPopstate: true});
     if (currentPage === 'results' && _dataLoadedAt) renderResults();
