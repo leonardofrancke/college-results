@@ -430,7 +430,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .chart-table thead th { font-weight: 500; color: var(--text-2); border-bottom-color: var(--line-2); }
 .chart-table th:first-child { text-align: left; white-space: normal; overflow-wrap: break-word; }
 .chart-table button { color: var(--accent); text-decoration: underline; padding: .2rem 0; font-weight: 500; text-align: left; }
-.chart-table thead th .d-icon { vertical-align: -1px; margin-right: .3rem; }
+.chart-table thead th .d-icon { display: inline-block; vertical-align: -1px; margin-right: .3rem; }
 .chart-table td.zero { color: var(--text-muted); }
 .mini-table th, .mini-table td { text-align: right; padding: .4rem 0; border-bottom: 1px solid var(--line); font-weight: 500; }
 .mini-table th[scope="row"] { text-align: left; color: var(--text-2); font-weight: 400; }
@@ -778,6 +778,8 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .cmp-opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .cmp-opt kbd { font: inherit; font-size: var(--t-xs); line-height: 1; color: var(--text-3); padding: .15rem .3rem; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; }
 .cmp-opt:hover { background: var(--sunk); }
+/* Shortcut keys mean nothing on a touchscreen. */
+@media (hover: none) and (pointer: coarse) { .cmp-opt kbd, .cmp-help { display: none; } }
 .cmp-opt:has(input:checked) { background: var(--ink-btn); color: var(--on-ink); }
 .cmp-opt:has(input:checked) kbd { color: inherit; opacity: .7; }
 .cmp-opt:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; z-index: 1; }

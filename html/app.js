@@ -756,7 +756,7 @@ function renderSummary(rows) {
   const scopeLine = document.getElementById('chart-scope');
   // The page title already gives the whole class; this line appears only when
   // the chart covers fewer students than that, or too few to go on.
-  scopeLine.textContent = n && (slmFilter || !all || n < MIN_RATE_N) ? `${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' in your range' : ''}${all ? '' : ' who applied to ' + noun}${slmFilter ? '. The counts are theirs; everyone else is faded.' : ' · shared voluntarily'}` : '';
+  scopeLine.textContent = n && (slmFilter || !all || n < MIN_RATE_N) ? `${n} student${n !== 1 ? 's' : ''}${slmFilter ? ' in your range' : ''}${all ? '' : ' who applied to ' + noun}${slmFilter ? '. Only their decisions are counted; other students are greyed out.' : ' · shared voluntarily'}` : '';
   const cohort = new Set(allData.filter(r => r.grad_year == 2026).map(studentKey)).size;
   document.getElementById('page-cohort').textContent = cohort ? `${fmtN(cohort)} student${cohort !== 1 ? 's' : ''} shared their results` : '';
   if (n && n < MIN_RATE_N) scopeLine.prepend(Object.assign(document.createElement('b'), { textContent: 'Too few students to draw a conclusion.' }), ' ');
@@ -1114,7 +1114,7 @@ function buildChart(opts) {
   }
 
   // The axis is laid out on the same grid as the rows; measure its plot cell.
-  el.innerHTML = `<div class="c-row c-axis"><div class="c-star"></div><div class="c-name c-axis-l">${escHtml(m.title)}${m.trimmed ? `<small>starts at ${m.fmt(m.min)}: no one lower</small>` : ''}</div><div class="c-plot"></div><div class="c-count" title="Waitlisted and pending decisions are counted separately, as not final">Yes · No</div></div>`;
+  el.innerHTML = `<div class="c-row c-axis"><div class="c-star"></div><div class="c-name c-axis-l">${escHtml(m.title)}${m.trimmed ? `<small>starts at ${m.fmt(m.min)}, below the lowest shared</small>` : ''}</div><div class="c-plot"></div><div class="c-count" title="Waitlisted and pending decisions are counted separately, as not final">Yes · No</div></div>`;
   const axisPlot = el.querySelector('.c-plot');
   const W = Math.max(200, Math.round(axisPlot.clientWidth) || 600);
   const narrow = el.clientWidth < 680;
@@ -1528,7 +1528,7 @@ function openCollegeDetail(name, opts) {
     <h2 id="college-modal-title" tabindex="-1">${escHtml(shownName)}</h2>
     <p class="modal-sub">${fmtN(total)} decision${total !== 1 ? 's' : ''} reported by Live Oak students${t.missing ? `, ${t.missing} with no decision` : ''}</p>
     <div class="modal-lead">${figs}</div>
-    <p class="modal-rate">${openCollege(rows) ? 'Open admission: community colleges take everyone who applies, so a yes here says nothing about grades' : t.n ? `${admitted(t.yes, t.n)} admitted among final decisions${t.open ? `; ${fmtN(t.open)} waitlisted or pending aren't counted either way` : ''}` : 'No final decisions yet'}.${programNo(rows) ? ' The college itself admits everyone; a no or a waitlist here was most likely for a selective program, such as nursing.' : ''}${escHtml(scopeText())}</p>
+    <p class="modal-rate">${openCollege(rows) ? 'Open admission: community colleges take everyone who applies, so a yes here says nothing about grades' : t.n ? `${admitted(t.yes, t.n)} admitted among final decisions${t.open ? `. Another ${fmtN(t.open)} ${t.open === 1 ? 'is' : 'are'} waitlisted or pending, not decided yet` : ''}` : 'No final decisions yet'}.${programNo(rows) ? ' The college itself admits everyone; a no or a waitlist here was most likely for a selective program, such as nursing.' : ''}${escHtml(scopeText())}</p>
     <div class="modal-acts"><button type="button" class="btn-quiet" data-compare-with="${escHtml(shownName)}">Compare</button><button type="button" class="btn-link" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`} <span aria-hidden="true">→</span></button><button type="button" class="btn-plain btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button></div>
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} decision${total !== 1 ? 's' : ''} reported. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
@@ -2095,7 +2095,7 @@ function renderFacts(allRows) {
     const t = by.reduce((s, x) => s + x[1], 0), [top, n] = by[0];
     const noun = { 'Community college': 'community college', CSU: 'a CSU', UC: 'a UC', 'Private 4-year': 'a private college', 'Public (out of state)': 'a public college in another state', 'Trade school': 'a trade school' };
     const placed = going.filter(r => destOf(r) !== 'Trade school'), home = uniq(placed.filter(isInState)), all = uniq(placed);
-    _leads.enrolling = `Of the ${t} student${t !== 1 ? 's' : ''} who said where they're enrolling, ${n} ${n === 1 ? 'is' : 'are'} going to ${noun[top]}${all ? ` and ${home} ${home === 1 ? 'is' : 'are'} staying in California` : ''}.`;
+    _leads.enrolling = `Of the ${t} student${t !== 1 ? 's' : ''} who said where they're enrolling, ${n} ${n === 1 ? 'is' : 'are'} going to ${noun[top]}${all ? ` and ${home}${all < t ? ` of the ${all} going to a college` : ''} ${home === 1 ? 'is' : 'are'} staying in California` : ''}.`;
   }
   const majors = new Map(), seen = new Set();
   data.forEach(r => {
