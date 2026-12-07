@@ -365,6 +365,27 @@ test('the composer sends exactly what the rows send', async () => {
   await ctx.close();
 });
 
+test('the composer can mark a college enrolling, scholarship or recruited, and they land on its own row', async () => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  await ctx.addInitScript(sid => { localStorage.setItem('cr_sid', sid); }, SID);
+  const p = await ctx.newPage();
+  await p.route(`**/api/submissions/${SID}`, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await p.goto(h.baseUrl + '/?page=submit');
+  await p.waitForSelector('#cmp-name');
+  assert.equal(await p.$eval('#cmp-more', d => d.open), false, 'optional, and closed to start');
+  await p.click('#cmp-name'); await p.keyboard.type('UC Davis'); await p.keyboard.press('Enter'); await p.keyboard.press('1');
+  await p.click('#cmp-more summary'); await p.check('#cmp-more [data-flag="sp"]'); await p.check('#cmp-more [data-flag="sc"]');
+  await p.click('#cmp-add');
+  assert.deepEqual([await p.isChecked('#en-0'), await p.isChecked('#sc-0'), await p.isChecked('#sp-0')], [false, true, true]);
+  assert.equal(await p.textContent('#cr-0 .cr-name small'), 'Scholarship · Recruited');
+  assert.equal(await p.$eval('#cmp-more', d => d.open), false, 'closes again for the next college');
+  assert.deepEqual(await p.$$eval('#cmp-more input', i => i.map(x => x.checked)), [false, false, false], 'and starts clear');
+  // The next college doesn't inherit them.
+  await p.click('#cmp-name'); await p.keyboard.type('UCLA'); await p.keyboard.press('Enter'); await p.keyboard.press('3'); await p.click('#cmp-add');
+  assert.deepEqual([await p.isChecked('#sc-1'), await p.isChecked('#sp-1')], [false, false]);
+  await ctx.close();
+});
+
 test('a pending college can be updated in one tap, and an interrupted list comes back', async () => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const p = await ctx.newPage();

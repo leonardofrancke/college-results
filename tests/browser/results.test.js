@@ -147,7 +147,7 @@ describe('keyboard, names and states', () => {
     assert.notEqual(first, second);
     assert.equal(await p.$$eval('#chart-main [tabindex="0"]', n => n.length), 1);
     const label = await p.evaluate(() => document.activeElement.getAttribute('aria-label'));
-    assert.match(label, /\d+ answers?: .*Open details$/);
+    assert.match(label, /\d+ decisions?: .*Open details$/);
     await p.keyboard.press('Enter');
     await p.waitForSelector('#college-modal.open');
     const dlg = await p.$eval('#college-modal .modal', m => ({ role: m.getAttribute('role'), modal: m.getAttribute('aria-modal'), name: document.getElementById(m.getAttribute('aria-labelledby')).textContent }));
@@ -341,7 +341,7 @@ describe('one view, with every tool (detail levels removed, Dec 2026)', () => {
     assert.match(legend, /\d+ acceptances/);
     assert.doesNotMatch(legend, /\d+ accepted/i);
     assert.match(await p.textContent('#field-key'), /\d+ acceptances/);
-    assert.ok((await p.$$eval('#stu-sort option', o => o.map(x => x.textContent))).includes("Yes's"));
+    assert.ok((await p.$$eval('#stu-sort option', o => o.map(x => x.textContent))).includes('Acceptances'));
     await p.context().close();
   });
 });
@@ -350,7 +350,7 @@ describe('sorting and finding', () => {
   test('every row shows the value it is sorted by', async () => {
     for (const level of ['3']) {
       const p = await page({ path: '/?view=students' });
-      for (const [k, label] of [['weighted', 'Weighted'], ['sat', 'SAT'], ['act', 'ACT'], ['applied', 'Applied to'], ['yes', "Yes's"]]) {
+      for (const [k, label] of [['weighted', 'Weighted'], ['sat', 'SAT'], ['act', 'ACT'], ['applied', 'Applied to'], ['yes', 'Acceptances']]) {
         await p.selectOption('#stu-sort', k);
         const vals = await p.$$eval('.entry-card', (cards, k) => cards.map(c => {
           // The value sits after its label ("Weighted 4.46"), in a sorted cell or a line above the decisions.
@@ -498,7 +498,7 @@ describe('one set of filters for the whole page', () => {
     for (const k of Object.keys(before)) assert.notEqual(after[k], before[k], k + ' should follow the filter');
     const n = +(await p.textContent('#s0'));
     assert.match(await p.textContent('#slm-status'), new RegExp(`^${n} students? match`));
-    assert.equal(await p.textContent('#entries-heading'), `${n} student${n === 1 ? '' : 's'} like you`);
+    assert.equal(await p.textContent('#entries-heading'), `${n} student${n === 1 ? '' : 's'} in your range`);
     assert.ok(await p.$('.c-you'), 'your GPA is marked on the axis');
     // Every plotted (not faint) mark is inside the range
     const vals = await p.$$eval('#chart-main .chart-dot', d => d.map(x => +x.getAttribute('aria-label').match(/GPA ([\d.]+)/)[1]));
@@ -957,6 +957,37 @@ describe('restored public fields (operator decision 2026-10-17)', () => {
     for (const t of ['Class rank 12', 'First-generation student', 'Recruited', 'Extracurriculars']) assert.ok(tip.includes(t), t);
     await ctx.close();
   });
+
+  test('recruited status reaches college details, Compare and the Students filter, which stays listed at zero', async () => {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
+    const p = await ctx.newPage();
+    const base = { grad_year: 2026, gpa: 3.5, gpa_weighted: 4.0, decision_type: 'RD', school_type: 'University' };
+    const rows = [
+      { ...base, id: 1, session_id: 'r1', college_name: 'Synthetic State', decision: 'Accepted', sport: 'yes', scholarship: 'yes' },
+      { ...base, id: 2, session_id: 'r2', college_name: 'Synthetic State', decision: 'Rejected' },
+      { ...base, id: 3, session_id: 'r2', college_name: 'Other Synthetic', decision: 'Accepted' },
+    ];
+    await p.route('**/api/submissions', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }));
+    await p.goto(h.baseUrl + '/?college=Synthetic%20State');
+    await p.waitForSelector('#college-modal.open');
+    assert.deepEqual(await p.$$eval('.decision-list .dl-note', n => n.map(x => x.textContent)), ['Scholarship · Recruited athlete']);
+    await p.keyboard.press('Escape');
+    await p.click('#compare-open');
+    await p.selectOption('#cmp-a', { label: 'Synthetic State' }).catch(() => p.selectOption('#cmp-a', 'Synthetic State'));
+    await p.selectOption('#cmp-b', { label: 'Other Synthetic' }).catch(() => p.selectOption('#cmp-b', 'Other Synthetic'));
+    const line = await p.$$eval('#cmp-result tbody tr', r => r.map(x => x.textContent).find(t => t.startsWith('Recruited athletes')));
+    assert.ok(line && /Recruited athletes1/.test(line), line);
+    await p.goto(h.baseUrl + '/?view=students&only=first');
+    await p.waitForSelector('#entries');
+    const chip = p.locator('#stu-flags [data-flag="first"]');
+    assert.ok(await chip.isVisible(), 'a filter with no one in it is still listed');
+    assert.equal(await chip.getAttribute('aria-pressed'), 'true', 'and can be turned off when it came from a link');
+    assert.equal(await p.locator('#stu-flags [data-flag="sport"]').isDisabled(), false);
+    await p.click('#stu-flags [data-flag="first"]');
+    assert.equal(await chip.isDisabled(), true, 'once off, it cannot empty the list');
+    await ctx.close();
+  });
 });
 
 describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
@@ -966,7 +997,7 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
     assert.ok(await line.isVisible(), 'scope line visible');
     assert.match(await line.textContent(), /\d+ students? who applied to a top-20 college · shared voluntarily/);
     const n = +(await line.textContent()).match(/(\d+) student/)[1];
-    assert.equal(/Too few reports to draw a conclusion/.test(await line.textContent()), n < 5);
+    assert.equal(/Too few students to draw a conclusion/.test(await line.textContent()), n < 5);
     assert.match(await p.textContent('#lede'), /^Where Live Oak students applied .* shared voluntarily\. .*not anyone's odds/);
     assert.deepEqual(p.errors, []);
     await p.context().close();
@@ -1015,7 +1046,7 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
     await p.click('#chart-main .c-row[data-kind="college"] .c-name');
     // Since Dec 6: "N reports" over four figures, one per outcome, in order.
     const sub = await p.textContent('#college-modal-content .modal-sub');
-    assert.match(sub, /^\d+ reports? from Live Oak students/, sub);
+    assert.match(sub, /^\d+ decisions? reported by Live Oak students/, sub);
     const n = +sub.match(/^(\d+)/)[1];
     const figs = await p.$$eval('#college-modal-content .md-fig', f => f.map(x => [x.querySelector('span').textContent, +x.querySelector('b').textContent.replace(/,/g, '')]));
     assert.deepEqual(figs.map(f => f[0]), ['accepted', 'waitlisted', 'rejected', 'pending']);
@@ -1029,7 +1060,7 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
     const p = await page({ path: '/?chart=sat' });
     const subs = await p.$$eval('#chart-main .c-sub', n => n.map(x => x.textContent));
     assert.ok(subs.length, 'some colleges have reports without an SAT');
-    subs.forEach(s => { const [, a, b] = s.match(/^(\d+) of (\d+) reports include SAT$/); assert.ok(+a < +b, s); });
+    subs.forEach(s => { const [, a, b] = s.match(/^(\d+) of (\d+) decisions include SAT$/); assert.ok(+a < +b, s); });
     await p.context().close();
   });
 
@@ -1069,7 +1100,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
     const p = await page({ path: '/?q=sjsu' });
     await p.click('#chart-main .c-row:not(.c-axis) .c-name');
     await p.waitForSelector('#college-modal.open');
-    const total = +(await p.textContent('#college-modal-content .modal-sub')).match(/^(\d+) report/)[1];
+    const total = +(await p.textContent('#college-modal-content .modal-sub')).match(/^(\d+) decision/)[1];
     assert.equal(await p.$$eval('.decision-list tbody tr', r => r.length), total, 'one line per report');
     const accepted = +(await p.textContent('#college-modal-content .md-fig b'));
     for (const n of await p.$$eval('.mini-table td.n', t => t.map(x => x.textContent))) assert.match(n, new RegExp(`^\\d+ of ${accepted}$`));
@@ -1082,7 +1113,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
     await p.click('#compare-open');
     await p.waitForSelector('.cmp-table');
     const rows = await p.$$eval('.cmp-table tbody th', t => t.map(x => x.textContent));
-    assert.ok(rows.includes('Reports'));
+    assert.ok(rows.includes('Decisions reported'));
     assert.match(await p.textContent('.cmp-table'), /n=\d+/);
     await p.context().close();
   });
@@ -1194,6 +1225,7 @@ describe('design system pass (Dec 2026)', () => {
     const rows = await p.$$eval('.bar-row', r => r.map(x => x.querySelector('.bar-val').textContent).filter(t => / applied/.test(t)));
     assert.ok(rows.length > 2);
     for (const t of rows) {
+      if (/^\d+ applied\s*open admission$/.test(t)) continue;  // community colleges: no yes/no split
       const [, n, y, no] = t.match(/^(\d+) applied\s*(\d+) yes · (\d+) no$/) || [];
       assert.ok(n, t);
       assert.ok(+y + +no <= +n, `yes + no can't exceed the students who applied: ${t}`);

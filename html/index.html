@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=a0622b0b" rel="stylesheet">
+<link href="/app.css?v=37e3ea29" rel="stylesheet">
 <script src="/boot.js?v=79f02bd6"></script>
 </head>
 <body>
@@ -211,7 +211,7 @@
           <div id="chart-main" role="group" aria-labelledby="chart-heading" aria-describedby="chart-instructions"></div>
           <div class="chart-foot" id="chart-foot" hidden>
             <button type="button" class="btn-quiet" id="chart-more" aria-controls="chart-main" hidden></button>
-            <p class="scope-note chart-note">Each dot is one college's answer to one student. Acceptances stack above the line; rejections, then waitlists, then pending decisions hang below it, so a taller stack means more students at that grade. Where a college has 5 or more acceptances, a soft band on the line runs from the lowest to the highest GPA that got in; it's left off open-admission colleges. “Yes · No” counts acceptances and rejections only; waitlists and pending decisions aren't final, so they're left out. These are counts of what students shared, not admission rates. Sorting by GPA or SAT goes by the middle student.</p>
+            <p class="scope-note chart-note">Each dot is one college's answer to one student. Acceptances stack above the line; rejections, then waitlists, then pending decisions hang below it, so a taller stack means more students at that grade. “Yes · No” counts acceptances and rejections only; waitlists and pending decisions aren't final, so they're left out. These are counts of what students shared, not admission rates. Sorting by GPA or SAT goes by the middle student.</p>
             <details class="chart-table-wrap" id="chart-table-wrap">
               <summary>View as a table</summary>
               <div class="chart-table-scroll" id="chart-table" tabindex="0" role="region" aria-label="Chart as a table"></div>
@@ -244,7 +244,7 @@
             <p class="scope-note" id="entries-sub"></p>
           </div>
           <div class="stu-tools">
-            <label class="pick" for="stu-sort"><span>Sort</span><select class="field-box" id="stu-sort"><option value="shared">Order shared</option><option value="gpa">GPA</option><option value="weighted">Weighted GPA</option><option value="sat">SAT</option><option value="act">ACT</option><option value="major">Major</option><option value="applied">Colleges applied to</option><option value="yes">Yes's</option></select></label>
+            <label class="pick" for="stu-sort"><span>Sort</span><select class="field-box" id="stu-sort"><option value="shared">Order shared</option><option value="gpa">GPA</option><option value="weighted">Weighted GPA</option><option value="sat">SAT</option><option value="act">ACT</option><option value="major">Major</option><option value="applied">Colleges applied to</option><option value="yes">Acceptances</option></select></label>
             <button type="button" class="btn-quiet" id="stu-dir" hidden></button>
             <label class="pick" for="stu-college"><span>Applied to</span><select class="field-box" id="stu-college"><option value="">Any college</option></select></label>
             <label class="sr-only" for="stu-find">Find a major or college</label>
@@ -386,7 +386,7 @@
   </div>
 </footer>
 
-<script src="/app.js?v=b1bd8321"></script>
+<script src="/app.js?v=82c97f91"></script>
 
 <!-- Celebration overlay -->
 <div id="celebration-overlay" aria-hidden="true">
