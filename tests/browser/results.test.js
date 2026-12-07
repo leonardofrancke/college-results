@@ -779,7 +779,7 @@ describe('scope, empty states, errors', () => {
 
   test('statistics say what they are based on', async () => {
     const p = await page();
-    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ decisions\. Percentages appear only when at least 5 different students are behind them, so one student with many applications can't make a trend\. Under 30 students, a bracket and "could be" show how far chance alone could move the figure\.$/);
+    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ decisions\. Percentages appear only when at least 5 different students are behind them, so one student with many applications can't make a trend\. Under 30 students a figure can swing a lot by luck, so a "could be" range shows how far\.$/);
     await p.fill('#slm-gpa', '3.4');
     await p.waitForSelector('.slm-chip');
     assert.match(await p.textContent('#stats-scope-note'), /matching GPA 3\.10 to 3\.70/);
@@ -998,7 +998,7 @@ describe('cohort and small-sample warning (Dec 4 audit follow-up)', () => {
     assert.match(await line.textContent(), /\d+ students? who applied to a top-20 college · shared voluntarily/);
     const n = +(await line.textContent()).match(/(\d+) student/)[1];
     assert.equal(/Too few students to draw a conclusion/.test(await line.textContent()), n < 5);
-    assert.match(await p.textContent('#lede'), /^Where Live Oak students applied .* shared voluntarily\. .*not anyone's odds/);
+    assert.match(await p.textContent('#lede'), /^Where Live Oak students applied .* shared voluntarily\. Past results can't predict anyone's admission/);
     assert.deepEqual(p.errors, []);
     await p.context().close();
   });

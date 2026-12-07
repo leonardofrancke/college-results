@@ -380,7 +380,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .c-open { font-size: var(--t-sm); white-space: normal; line-height: 1.25; display: inline-block; }
 .c-sep { color: var(--border-2); }
 .c-base { stroke: var(--line-2); stroke-width: 1; }
-.c-stackn { font-size: 9.5px; font-weight: 500; fill: var(--text-3); opacity: .85; font-variant-numeric: tabular-nums; pointer-events: none; }
+.c-stackn { font-size: 11px; font-weight: 600; fill: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
 /* Phones hide the column heading, so each row says it. */
 .c-count-l { display: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -776,7 +776,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .composer .cmp-opt { position: relative; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--control-h); margin: 0; padding: 0 .75rem; font-size: var(--t-md); font-weight: 500; color: var(--text); cursor: pointer; white-space: nowrap; }
 .cmp-opt + .cmp-opt { box-shadow: inset 1px 0 0 var(--line-2); }
 .cmp-opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.cmp-opt kbd { font: inherit; font-size: var(--t-xs); color: var(--text-3); }
+.cmp-opt kbd { font: inherit; font-size: var(--t-xs); line-height: 1; color: var(--text-3); padding: .15rem .3rem; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; }
 .cmp-opt:hover { background: var(--sunk); }
 .cmp-opt:has(input:checked) { background: var(--ink-btn); color: var(--on-ink); }
 .cmp-opt:has(input:checked) kbd { color: inherit; opacity: .7; }
@@ -988,10 +988,8 @@ footer strong { font-weight: 600; }
   .stu-tools .pick { flex: 1 1 0; }
   .stu-tools .pick:nth-of-type(2) { flex: 1 1 100%; }
   #stu-find { flex: 1 1 100%; }
-  .stu-flags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding-left: 1rem; padding-right: 1rem; }
-  .stu-flags > * { flex: none; }
-  /* The row scrolls sideways; its right edge fades so that shows. */
-  .stu-flags { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); padding-right: 2.5rem; }
+  /* Six chips wrap onto a second line rather than hiding past the edge. */
+  .stu-flags { gap: .35rem .3rem; }
   /* Names start flush with the page; the save star sits at the end. */
   .c-row { grid-template-columns: minmax(0, 1fr) auto 2.2rem; }
   .c-row:not(.c-axis) { padding: .25rem 0 .35rem; }

@@ -746,6 +746,8 @@ function renderSummary(rows) {
     if (n < MIN_RATE_N) el.append(Object.assign(document.createElement('b'), { className: 'few', textContent: 'Too few students to draw a conclusion.' }), ' ');
     // The page header already says how many shared; say it once, as the denominator.
     el.append(num('s1', fmtN(ok)), ' of ', num('s0', fmtN(n)), ` student${n !== 1 ? 's' : ''}${slmFilter ? ' in your range' : ''}${all ? '' : ' who applied to ' + noun} got into at least one ${all ? 'college' : 'of them'}.`);
+    // Community colleges take everyone, so also say how many got into a four-year college.
+    if (all) { const four = new Set(rows.filter(r => isFourYear(r) && r.decision === 'Accepted').map(studentKey)).size; if (four !== ok) el.append(` ${fmtN(four)} got into a four-year college.`); }
     const decided4 = rows.filter(r => isFourYear(r) && (r.decision === 'Accepted' || r.decision === 'Rejected'));
     if (t.n) el.append(' Four-year colleges said yes ', num('s2', `${fmtN(t.yes)} of ${fmtN(t.n)}`), ` time${t.n !== 1 ? 's' : ''}${rateOk(decided4) ? ` (${Math.round(t.yes / t.n * 100)}%${rateCi(decided4) ? `, ${ciText(rateCi(decided4))}` : ''})` : `, ${fromWho(decided4)}`}${openText(t) ? `, not counting ${openText(t)}` : ''}.`);
     if (gpas.length) el.append(' Average unweighted GPA: ', num('s3', (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2)), '.');
@@ -764,8 +766,8 @@ function renderSummary(rows) {
   else {
     const few = n < MIN_RATE_N ? 'Too few students to draw a conclusion. ' : '', who = `${fmtN(n)} student${n !== 1 ? 's' : ''}${slmFilter ? ' in your range' : ''}`;
     // Phones get the short version, so the first college still shows above the tab bar.
-    lede.append(Object.assign(document.createElement('span'), { className: 'lede-long', textContent: `${few}Where Live Oak students applied and what each college decided, shared voluntarily. A record of what happened, not anyone's odds.` }),
-      Object.assign(document.createElement('span'), { className: 'lede-short', textContent: `${few}Shared voluntarily by ${who}. A record of what happened, not anyone's odds.` }));
+    lede.append(Object.assign(document.createElement('span'), { className: 'lede-long', textContent: `${few}Where Live Oak students applied and what each college decided, shared voluntarily. Past results can't predict anyone's admission.` }),
+      Object.assign(document.createElement('span'), { className: 'lede-short', textContent: `${few}Shared voluntarily by ${who}. Past results can't predict anyone's admission.` }));
   }
   document.getElementById('page-meta').textContent =
     `Class of 2026${all ? '' : ', ' + categoryLabel(activeCollegeFilter)}${slmFilter ? ', ' + slmParts().map(p => p.text).join(', ') : ''}`;
@@ -970,7 +972,7 @@ function stripSvg(rows, W, withAxis) {
 // grow a tower. Every mark is still drawn and still opens its student, and
 // its tooltip gives the exact value.
 const BELOW_ORDER = ['Rejected', 'Waitlisted', 'Pending'];
-const LABEL_H = 11;
+const LABEL_H = 13;
 function layoutLanes(points, r, cap) {
   const gap = r * 2 + 1, half = r + 1.5, labels = [];
   const up = points.filter(p => p.r.decision === 'Accepted'), down = points.filter(p => p.r.decision !== 'Accepted');
@@ -1112,7 +1114,7 @@ function buildChart(opts) {
   }
 
   // The axis is laid out on the same grid as the rows; measure its plot cell.
-  el.innerHTML = `<div class="c-row c-axis"><div class="c-star"></div><div class="c-name c-axis-l">${escHtml(m.title)}${m.trimmed ? `<small>from ${m.fmt(m.min)} · none lower</small>` : ''}</div><div class="c-plot"></div><div class="c-count" title="Waitlisted and pending decisions are counted separately, as not final">Yes · No</div></div>`;
+  el.innerHTML = `<div class="c-row c-axis"><div class="c-star"></div><div class="c-name c-axis-l">${escHtml(m.title)}${m.trimmed ? `<small>starts at ${m.fmt(m.min)}: no one lower</small>` : ''}</div><div class="c-plot"></div><div class="c-count" title="Waitlisted and pending decisions are counted separately, as not final">Yes · No</div></div>`;
   const axisPlot = el.querySelector('.c-plot');
   const W = Math.max(200, Math.round(axisPlot.clientWidth) || 600);
   const narrow = el.clientWidth < 680;
@@ -1228,12 +1230,18 @@ function addYouHandle(host, you, m, x) {
   b.addEventListener('pointerdown', e => {
     if (e.button) return;
     e.preventDefault();
-    const box = host.getBoundingClientRect(), inp = youInput();
-    _dragging = true;
-    inp.value = fmt(clamp(_axis.inv(e.clientX - box.left)));
-    slmFilter = readSlm().filter;
-    buildChart();
-    document.body.classList.add('is-dragging');
+    const box = host.getBoundingClientRect(), inp = youInput(), x0 = e.clientX;
+    // Unset, a plain click only moves to the GPA field: a value is set by
+    // dragging (or typing), never by a click that meant something else.
+    let started = !!you;
+    const begin = px => {
+      started = true; _dragging = true;
+      inp.value = fmt(clamp(_axis.inv(px)));
+      slmFilter = readSlm().filter;
+      buildChart();
+      document.body.classList.add('is-dragging');
+    };
+    if (started) begin(e.clientX - box.left);
     const paint = px => {
       const val = +fmt(clamp(_axis.inv(px))), range = +document.getElementById(`slm-${conf.kind}-range`).value;
       inp.value = fmt(val);
@@ -1244,15 +1252,19 @@ function addYouHandle(host, you, m, x) {
       document.querySelectorAll('#chart-main .c-band').forEach(r => { r.setAttribute('x', lo); r.setAttribute('width', Math.max(2, hi - lo)); });
       document.querySelectorAll('#chart-main .chart-dot').forEach(d => d.classList.toggle('off', Math.abs(d.dataset.v - val) > range + 1e-9));
     };
-    const move = ev => paint(ev.clientX - box.left);
+    const move = ev => {
+      if (!started) { if (Math.abs(ev.clientX - x0) < 4) return; begin(ev.clientX - box.left); }
+      paint(ev.clientX - box.left);
+    };
     const up = () => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (!started) { inp.focus(); return; }
       _dragging = false; document.body.classList.remove('is-dragging');
       slmFilter = null; applySlm();
       const h = document.querySelector('#chart-main .c-you'); if (h) h.focus({ preventScroll: true });
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    paint(e.clientX - box.left);
+    if (started) paint(e.clientX - box.left);
   });
 }
 
@@ -1516,7 +1528,7 @@ function openCollegeDetail(name, opts) {
     <h2 id="college-modal-title" tabindex="-1">${escHtml(shownName)}</h2>
     <p class="modal-sub">${fmtN(total)} decision${total !== 1 ? 's' : ''} reported by Live Oak students${t.missing ? `, ${t.missing} with no decision` : ''}</p>
     <div class="modal-lead">${figs}</div>
-    <p class="modal-rate">${openCollege(rows) ? 'Open admission: community colleges take everyone who applies, so a yes here says nothing about grades' : t.n ? `${admitted(t.yes, t.n)} admitted among final decisions` : 'No final decisions yet'}.${programNo(rows) ? ' The college itself admits everyone; a no or a waitlist here was most likely for a selective program, such as nursing.' : ''}${escHtml(scopeText())}</p>
+    <p class="modal-rate">${openCollege(rows) ? 'Open admission: community colleges take everyone who applies, so a yes here says nothing about grades' : t.n ? `${admitted(t.yes, t.n)} admitted among final decisions${t.open ? `; ${fmtN(t.open)} waitlisted or pending aren't counted either way` : ''}` : 'No final decisions yet'}.${programNo(rows) ? ' The college itself admits everyone; a no or a waitlist here was most likely for a selective program, such as nursing.' : ''}${escHtml(scopeText())}</p>
     <div class="modal-acts"><button type="button" class="btn-quiet" data-compare-with="${escHtml(shownName)}">Compare</button><button type="button" class="btn-link" data-students-at="${escHtml(shownName)}">${total === 1 ? 'See this student' : `See these ${total} students`} <span aria-hidden="true">→</span></button><button type="button" class="btn-plain btn-save" data-save="${escHtml(key)}" aria-pressed="${saved.has(key)}" aria-label="Save ${escHtml(shownName)}"><svg aria-hidden="true"><use href="#i-star"/></svg><span data-save-text>${saved.has(key) ? 'Saved' : 'Save'}</span></button></div>
     ${total < MIN_RATE_N ? `<p class="scope-note">Only ${total} decision${total !== 1 ? 's' : ''} reported. That's too few to say anything about anyone's chances.</p>` : ''}
     <div class="modal-section"><h3>Unweighted GPA of everyone who applied</h3><div id="detail-strip"></div></div>
@@ -1969,8 +1981,11 @@ function renderEntries(rows) {
       const going = c.enrolling === 'yes', d = c.decision || '';
       return `<li class="${going ? 'is-going' : ''}" data-d="${e(d || 'none')}">${decisionIcon(d).outerHTML}<span class="e-c">${isNoCollege(c) ? `<span class="e-col-plain">${e(c.college_name)}</span>` : `<button type="button" class="e-col" data-open-college="${e(c.college_name)}">${e(c.college_name)}</button>`}<span class="sr-only">: ${e(DECISION_LABEL[d] || d || 'no decision')}</span>${going ? ' <b class="e-going">Enrolling</b>' : ''}${extras.length ? ` <small>${e(extras.join(' · '))}</small>` : ''}</span></li>`;
     };
-    const groupsHtml = kinds.map(d => [d, list.filter(c => (c.decision || '') === d)]).filter(x => x[1].length)
-      .map(([d, cs]) => `<div class="e-grp${cs.length > 7 ? ' is-long' : ''}" data-d="${e(d || 'none')}"><p class="e-gh"><b>${cs.length}</b> ${e((DECISION_LABEL[d] || d || 'no decision').toLowerCase())}</p><ul>${cs.map(li).join('')}</ul></div>`).join('');
+    const grouped = kinds.map(d => [d, list.filter(c => (c.decision || '') === d)]).filter(x => x[1].length);
+    // Only a profile with one outcome flows its list across columns: a second
+    // column with no heading would read as a different outcome otherwise.
+    const groupsHtml = grouped
+      .map(([d, cs]) => `<div class="e-grp${cs.length > 7 && grouped.length === 1 ? ' is-long' : ''}" data-d="${e(d || 'none')}"><p class="e-gh"><b>${cs.length}</b> ${e((DECISION_LABEL[d] || d || 'no decision').toLowerCase())}</p><ul>${cs.map(li).join('')}</ul></div>`).join('');
     const count = sk === 'yes' ? `<b class="e-sortval">${yes} of ${real.length}</b> accepted` : sk === 'applied' ? `<b class="e-sortval">${g.colleges.length}</b> college${g.colleges.length !== 1 ? 's' : ''}` : `${real.length} college${real.length !== 1 ? 's' : ''}`;
     const label = `Student, GPA ${isNaN(parseFloat(g.gpa)) ? 'not given' : parseFloat(g.gpa).toFixed(2)}, ${real.length} college${real.length !== 1 ? 's' : ''}, ${yes} accepted`;
     const num = (k, l, v) => `<div class="e-num${k === 'gpa' ? ' e-gpa' : ''}${sk === k ? ' is-sorted' : ''}"><b>${v}</b><span class="e-l">${l}</span></div>`;
@@ -2109,7 +2124,7 @@ function renderStatsInline(allRows) {
   document.getElementById('stats-heading').textContent = activeCollegeFilter === 'All' ? 'At a glance' : `At a glance: ${scope}`;
   const students = nStudents(data);
   document.getElementById('stats-scope-note').textContent =
-    `Based on ${fmtN(students)} student${students !== 1 ? 's' : ''} and ${fmtN(data.length)} decision${data.length !== 1 ? 's' : ''}${slmFilter ? ` matching ${slmParts().map(p => p.text).join(', ')}` : ''}. Percentages appear only when at least ${MIN_RATE_N} different students are behind them, so one student with many applications can't make a trend. Under ${WIDE_N} students, a bracket and "could be" show how far chance alone could move the figure.`;
+    `Based on ${fmtN(students)} student${students !== 1 ? 's' : ''} and ${fmtN(data.length)} decision${data.length !== 1 ? 's' : ''}${slmFilter ? ` matching ${slmParts().map(p => p.text).join(', ')}` : ''}. Percentages appear only when at least ${MIN_RATE_N} different students are behind them, so one student with many applications can't make a trend. Under ${WIDE_N} students a figure can swing a lot by luck, so a "could be" range shows how far.`;
 
   const name = displayNamer(data);
   const isYes = r => r.decision === 'Accepted';
