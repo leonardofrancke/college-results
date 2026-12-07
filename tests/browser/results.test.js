@@ -147,7 +147,7 @@ describe('keyboard, names and states', () => {
     assert.notEqual(first, second);
     assert.equal(await p.$$eval('#chart-main [tabindex="0"]', n => n.length), 1);
     const label = await p.evaluate(() => document.activeElement.getAttribute('aria-label'));
-    assert.match(label, /\d+ decisions?: .*Open details$/);
+    assert.match(label, /\d+ applications?: .*Open details$/);
     await p.keyboard.press('Enter');
     await p.waitForSelector('#college-modal.open');
     const dlg = await p.$eval('#college-modal .modal', m => ({ role: m.getAttribute('role'), modal: m.getAttribute('aria-modal'), name: document.getElementById(m.getAttribute('aria-labelledby')).textContent }));
@@ -779,7 +779,7 @@ describe('scope, empty states, errors', () => {
 
   test('statistics say what they are based on', async () => {
     const p = await page();
-    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ decisions\. Percentages appear only when at least 5 different students are behind them, so one student with many applications can't make a trend\. Under 30 students a figure can swing a lot by luck, so a "could be" range shows how far\.$/);
+    assert.match(await p.textContent('#stats-scope-note'), /^Based on \d+ students and \d+ applications\. Percentages appear only when at least 5 different students are behind them, so one student with many applications can't make a trend\. Under 30 students a figure can swing a lot by luck, so a "could be" range shows how far\.$/);
     await p.fill('#slm-gpa', '3.4');
     await p.waitForSelector('.slm-chip');
     assert.match(await p.textContent('#stats-scope-note'), /matching GPA 3\.10 to 3\.70/);
@@ -1046,12 +1046,12 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
     await p.click('#chart-main .c-row[data-kind="college"] .c-name');
     // Since Dec 6: "N reports" over four figures, one per outcome, in order.
     const sub = await p.textContent('#college-modal-content .modal-sub');
-    assert.match(sub, /^\d+ decisions? reported by Live Oak students/, sub);
+    assert.match(sub, /^\d+ applications? reported by Live Oak students/, sub);
     const n = +sub.match(/^(\d+)/)[1];
     const figs = await p.$$eval('#college-modal-content .md-fig', f => f.map(x => [x.querySelector('span').textContent, +x.querySelector('b').textContent.replace(/,/g, '')]));
     assert.deepEqual(figs.map(f => f[0]), ['accepted', 'waitlisted', 'rejected', 'pending']);
     assert.equal(figs.reduce((s, f) => s + f[1], 0), n, 'the parts add up to the reports');
-    assert.match(await p.textContent('#college-modal-content .modal-rate'), /admitted among final decisions|No final decisions yet|^Open admission/);
+    assert.match(await p.textContent('#college-modal-content .modal-rate'), /admitted, out of accepted \+ rejected|No accepted or rejected decisions yet|^Open admission/);
     assert.ok(names.length);
     await p.context().close();
   });
@@ -1060,7 +1060,7 @@ describe('college rows and details (Dec 4 audit follow-up #2)', () => {
     const p = await page({ path: '/?chart=sat' });
     const subs = await p.$$eval('#chart-main .c-sub', n => n.map(x => x.textContent));
     assert.ok(subs.length, 'some colleges have reports without an SAT');
-    subs.forEach(s => { const [, a, b] = s.match(/^(\d+) of (\d+) decisions include SAT$/); assert.ok(+a < +b, s); });
+    subs.forEach(s => { const [, a, b] = s.match(/^(\d+) of (\d+) applications include SAT$/); assert.ok(+a < +b, s); });
     await p.context().close();
   });
 
@@ -1079,7 +1079,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
     const dots = await p.$$eval('#chart-main .chart-dot', d => d.length);
     const legend = await p.$$eval('#legend .legend-item b', b => b.reduce((s, x) => s + +x.textContent, 0));
     assert.equal(legend, dots, 'legend totals equal the marks drawn');
-    assert.equal(await p.textContent('#chart-col-count'), `1 college · ${dots} decisions`);
+    assert.equal(await p.textContent('#chart-col-count'), `1 college · ${dots} applications`);
     // At a glance (whole-view totals) is not on the Colleges tab, so nothing beside the chart contradicts it.
     assert.equal(await p.isVisible('#summary'), false);
     assert.deepEqual(p.errors, []);
@@ -1100,7 +1100,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
     const p = await page({ path: '/?q=sjsu' });
     await p.click('#chart-main .c-row:not(.c-axis) .c-name');
     await p.waitForSelector('#college-modal.open');
-    const total = +(await p.textContent('#college-modal-content .modal-sub')).match(/^(\d+) decision/)[1];
+    const total = +(await p.textContent('#college-modal-content .modal-sub')).match(/^(\d+) application/)[1];
     assert.equal(await p.$$eval('.decision-list tbody tr', r => r.length), total, 'one line per report');
     const accepted = +(await p.textContent('#college-modal-content .md-fig b'));
     for (const n of await p.$$eval('.mini-table td.n', t => t.map(x => x.textContent))) assert.match(n, new RegExp(`^\\d+ of ${accepted}$`));
@@ -1113,7 +1113,7 @@ describe('chart scope and sample sizes (Dec 5 review)', () => {
     await p.click('#compare-open');
     await p.waitForSelector('.cmp-table');
     const rows = await p.$$eval('.cmp-table tbody th', t => t.map(x => x.textContent));
-    assert.ok(rows.includes('Decisions reported'));
+    assert.ok(rows.includes('Applications reported'));
     assert.match(await p.textContent('.cmp-table'), /n=\d+/);
     await p.context().close();
   });
@@ -1206,17 +1206,52 @@ describe('design system pass (Dec 2026)', () => {
     const dot = p.locator('#chart-main .c-row[data-kind="college"]').nth(2).locator('.chart-dot').first();
     // Just above the tab bar: the pane (bottom-anchored) always opens over this spot.
     const barTop = await p.$eval('.views', e => e.getBoundingClientRect().top);
-    await dot.evaluate((d, y) => { const r = d.getBoundingClientRect(); window.scrollBy(0, r.top - y); }, barTop - 30);
-    await p.waitForTimeout(100);
+    // Scroll, then let two frames pass so layout and scroll position are settled
+    // before measuring (a fixed sleep here was not a guarantee).
+    await dot.evaluate(async (d, y) => {
+      const r = d.getBoundingClientRect(); window.scrollBy(0, r.top - y);
+      await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+    }, barTop - 30);
     const box = await dot.boundingBox();
     assert.ok(box.y > barTop - 60, 'mark is low on the screen: ' + box.y);
+    // Resolves once the page has handled the click that ends a tap (this
+    // listener runs after the page's own document-level one).
+    const clickHandled = () => p.evaluate(() => { window.__tapClick = new Promise(r => window.addEventListener('click', () => r(), { once: true })); });
+    await clickHandled();
     await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await p.waitForTimeout(500);
+    await p.evaluate(() => window.__tapClick);
     assert.ok(await p.isVisible('#dot-tooltip'), 'details stay open after the tap');
     assert.ok(await p.$('#dot-tooltip.is-pinned'));
+    await clickHandled();
     await p.touchscreen.tap(20, 200);
-    await p.waitForTimeout(100);
+    await p.evaluate(() => window.__tapClick);
     assert.equal(await p.isVisible('#dot-tooltip'), false, 'a later tap elsewhere still closes them');
+    await ctx.close();
+  });
+
+  test('on a busy phone, a tap still keeps its details open (no time window)', async () => {
+    // The click that ends a tap used to be ignored only within 450 ms of the
+    // mark opening, so a page busy for longer closed the details at once.
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => { localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
+    const p = await ctx.newPage();
+    await p.goto(h.baseUrl + '/');
+    await p.waitForSelector('#chart-main .chart-dot');
+    const dot = p.locator('#chart-main .c-row[data-kind="college"]').nth(2).locator('.chart-dot').first();
+    const barTop = await p.$eval('.views', e => e.getBoundingClientRect().top);
+    await dot.evaluate(async (d, y) => {
+      const r = d.getBoundingClientRect(); window.scrollBy(0, r.top - y);
+      await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+    }, barTop - 30);
+    await p.evaluate(() => {
+      // 700 ms of work after the mark opens, before the tap's click arrives.
+      window.addEventListener('focusin', e => { if (e.target.closest('.chart-dot')) { const t = performance.now(); while (performance.now() - t < 700) {} } });
+      window.__tapClick = new Promise(r => window.addEventListener('click', () => r(), { once: true }));
+    });
+    const box = await dot.boundingBox();
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await p.evaluate(() => window.__tapClick);
+    assert.ok(await p.isVisible('#dot-tooltip.is-pinned'), 'details stay open after a slow tap');
     await ctx.close();
   });
 

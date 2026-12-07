@@ -12,49 +12,63 @@
 <main>
   <a class="back" href="/">← Back to College Results</a>
   <h1>Privacy policy</h1>
-  <div class="meta">Last updated December 5, 2026</div>
+  <div class="meta">Last updated December 6, 2026</div>
 
   <div class="box">
-    <p><strong>Short version:</strong> we never ask for your name, email, student ID, or any login. What you submit (your stats and college decisions) is shown publicly on this site without your name so other Live Oak students can learn from it. You can delete it any time from the browser you submitted it from, or by emailing the site admin. We don't sell data, show ads, or share data with anyone.</p>
+    <p><strong>Short version:</strong> we never ask for your name, email, student ID, or any login. What you submit (your stats and college decisions) is shown publicly on this site without your name so other Live Oak students can learn from it. Without a name, it isn't fully anonymous: someone who knows you may recognize you from a distinctive combination of details. You can delete your entry from the browser you submitted it from, or by emailing the site admin. We don't sell data, show ads, or share data with anyone.</p>
   </div>
 
   <h2>Who runs this site</h2>
   <p>College Results is an independent, student-built site for Live Oak students. Questions or requests: <a href="mailto:leonardo.francke@gmail.com">leonardo.francke@gmail.com</a>.</p>
 
-  <h2>What we never collect</h2>
+  <h2>What we don't ask for</h2>
   <ul>
-    <li>Your name, email address, phone number, student ID, or address</li>
+    <li>Your name, email address, phone number, student ID, or home address. Free-text boxes (activities, intended major, questions) are saved exactly as typed, so please leave names out of them.</li>
     <li>Passwords or accounts. There is no student login.</li>
-    <li>Your IP address. Our server logs record only the time, the page requested, and the response code.</li>
   </ul>
 
   <h2>What you can choose to submit</h2>
   <p>Only if you fill out the "Add your results" form:</p>
   <ul>
-    <li>Graduation year, unweighted and weighted GPA (required)</li>
-    <li>SAT, ACT, class rank, a self-rating of your essays, intended major, extracurricular activities, whether you're a first-generation college student, and how many colleges you applied to (all optional)</li>
+    <li>Graduation year and unweighted GPA (required)</li>
+    <li>Weighted GPA, SAT, ACT, class rank, a self-rating of your essays, intended major, extracurricular activities, whether you're a first-generation college student, and how many colleges you applied to (all optional)</li>
     <li>For each college: its name, the decision, the application round, school type, and whether you're enrolling, got a scholarship, or were a recruited athlete</li>
   </ul>
 
   <h2>What's public</h2>
   <p>Everything you submit is visible to anyone who visits the site, grouped so readers can see which colleges one (unnamed) student applied to. That includes:</p>
   <ul>
-    <li>Your exact class rank, if you gave one</li>
+    <li>Your exact GPA and test scores, and your exact class rank, if you gave one</li>
     <li>Whether you're a first-generation college student or a recruited athlete, if you checked those boxes</li>
     <li>Your extracurricular activities, exactly as you typed them</li>
     <li>Every college you listed, including colleges no other Live Oak student applied to. Anyone who opens one of those colleges sees your whole entry.</li>
   </ul>
   <p>Not shown publicly: when you submitted, and the random ID that lets you edit your entry.</p>
-  <p>In a single school, details like an exact class rank, a recruited-athlete flag, your activities, or being the only applicant to a college can let someone work out who you are. Leave out any optional field you'd rather keep private, or delete your entry (see below).</p>
+  <p><strong>You might be recognized.</strong> Your name is never shown, but in one school's class, a distinctive combination of the details you share (for example an exact class rank, a recruited-athlete flag, your activities, or being the only applicant to a college) can let someone who knows you work out which entry is yours. Leave out any optional field you'd rather keep private, or delete your entry (see below).</p>
 
   <h2>Questions you send</h2>
-  <p>Questions typed into the "Ask a question" box go only to the site's admins. They aren't linked to your submission or your browser, and they're never shown publicly. Please don't include your name or other personal details.</p>
+  <p>Questions typed into the "Ask a question" box go only to the site's admins. They're saved with the time they were sent, aren't linked to your submission or your browser ID, and are never shown publicly. Please don't include your name or other personal details.</p>
 
-  <h2>How your entry is linked to you</h2>
-  <p>Your browser stores a random ID (in local storage, not a cookie) so you can come back and edit or delete your entry. That ID is never shown publicly, and it's the only way to edit your entry. The site also stores your light/dark theme and text-size choices, any colleges you save with the star, and whether you've dismissed a notice. If you start the form and leave before submitting, your unsaved answers are kept in this browser for up to a week so you can pick up where you left off; submitting or choosing Discard removes them. Saved colleges and unsaved answers stay in your browser and are never sent to us. Nothing is used to track you across other sites.</p>
+  <h2>What your browser stores</h2>
+  <p>The site uses your browser's local storage, not cookies. It stores:</p>
+  <ul>
+    <li>A random browser ID, made the first time you visit. It's the only thing that lets you edit or delete your entry later, and it's never shown publicly.</li>
+    <li>Whether you've submitted, your light/dark theme and text size, colleges you save with the star, and whether you've dismissed a notice.</li>
+    <li>If you start the form and leave before submitting, your unsaved answers, so you can pick up where you left off. They're discarded after a week (the next time you open the site), or when you submit or choose Discard.</li>
+  </ul>
+  <p>Saved colleges and unsaved answers stay in your browser and are never sent to us. Nothing is used to track you across other sites.</p>
 
   <h2>Usage statistics</h2>
-  <p>To see which features people use, we count page views and clicks on colleges and filters. These records use a scrambled (one-way hashed) version of the browser ID, so they can't be tied back to a submission.</p>
+  <p>To see which features people use, the site records each page view and clicks on colleges, filters and chart types (which college or filter, and when). Each record carries a scrambled version of your browser ID: a keyed one-way hash, so the same browser gets the same code. That's pseudonymous, not anonymous. The admin screens only show totals and never connect these records to submissions, but someone with direct access to the database and its key could link them to the browser ID, and so to a submission made from that browser.</p>
+  <p>Until December 6, 2026, page views also stored a scrambled version of your browser's user-agent string (its name and version). Nothing used it, so it's no longer collected. Records from before then still contain it.</p>
+
+  <h2>IP addresses and server logs</h2>
+  <ul>
+    <li>Your IP address reaches our server with every request, as it does for any website. It's held in memory for a short time to limit how fast requests can arrive (to stop spam and abuse), and isn't stored in the database.</li>
+    <li>The access log records the time, the page requested, the response code and its size. It doesn't record IP addresses, browser details, or where you came from.</li>
+    <li>The error log records server errors (for example, if the database part of the site stops responding). Those lines include the IP address of the request that hit the error. Requests refused for coming too fast aren't logged.</li>
+    <li>HTTPS is handled by the hosting setup in front of this site, which also sees your IP address to deliver pages. Its own logging isn't part of this site's code, and this policy can't yet say what it keeps.</li>
+  </ul>
 
   <h2>Third parties</h2>
   <p>We don't share, sell, or rent any data, and there's no advertising or third-party analytics. The site doesn't load anything from other companies: fonts and all other files are served from our own server.</p>
@@ -62,21 +76,24 @@
   <h2>How long we keep data</h2>
   <ul>
     <li>Submissions: until you delete them, or until you ask us to</li>
-    <li>Usage statistics: kept, but never linked to a submission</li>
+    <li>Usage statistics: kept with no automatic deletion</li>
     <li>Questions: until an admin dismisses them</li>
+    <li>Server logs: no automatic deletion schedule yet; they're cleared only when the server is rebuilt</li>
   </ul>
 
-  <h2>Deleting your data</h2>
-  <p>On the same browser you submitted from, open "Add your results" and click <strong>Delete my submission</strong>. It's removed immediately. If you've switched browsers or cleared your data, email us with the colleges and decisions you submitted and we'll find and delete it.</p>
+  <h2>Changing or deleting your entry</h2>
+  <p>On the same browser you submitted from, open "Add your results": you can add colleges, update decisions, or click <strong>Delete my submission</strong>, which removes it immediately.</p>
+  <p>That only works while the browser still has its random ID. If you clear this site's data, submitted from a private window that's since closed, or switch browsers or devices, you can't edit or delete the entry yourself any more, and submitting again creates a second entry instead of replacing the first. In that case, email <a href="mailto:leonardo.francke@gmail.com">leonardo.francke@gmail.com</a> with the colleges and decisions you entered; an admin can find the entry and delete it (admins can delete entries, not edit them). You can then submit again.</p>
 
   <h2>Who can see the raw data</h2>
-  <p>Only the site's administrators, who sign in with a password. They see the submitted fields and when they were submitted, but never your browser ID. They use that access only to answer questions, remove spam, and honor deletion requests.</p>
+  <p>The site's administrators, who sign in with a password, see the submitted fields and when they were submitted. The admin screens never show your browser ID. The person who runs the server can also read the database directly. Admin access is used only to answer questions, remove spam, and honor deletion requests.</p>
 
   <h2>Age</h2>
   <p>This site is meant for high school students applying to college. It isn't directed at children under 13.</p>
 
   <h2>Changes</h2>
   <p>If this policy changes, we'll update the date at the top of this page.</p>
+  <p>December 6, 2026: weighted GPA is optional. The site no longer stores a scrambled user-agent string with page views, and the server no longer logs the IP address of requests refused for coming too fast. This page now describes the server logs, the usage statistics and their scrambled browser ID, and the limits of deleting your entry yourself more precisely.</p>
   <p>December 5, 2026: the form can ask how many colleges you applied to, so it can show how many you've entered. Like the rest of your entry, the number is public and optional.</p>
   <p>October 17, 2026: exact class rank, first-generation and recruited-athlete status, extracurriculars, and colleges only one student applied to are shown publicly again, and the form asks for extracurricular activities again. Class rank had been shown only as a range since August 24, and the rest had been hidden (and extracurriculars not collected) since September 28. If you'd rather they weren't public, edit or delete your entry.</p>
 </main>

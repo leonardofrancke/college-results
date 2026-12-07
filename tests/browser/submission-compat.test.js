@@ -143,13 +143,14 @@ test('empty-form validation path is unchanged (no request is sent)', async () =>
   await p.waitForSelector('#form-errors:not([hidden])');
   assert.equal(await p.evaluate(() => document.activeElement.id), 'form-errors');
   const items = await p.$$eval('#form-errors li', l => l.map(x => x.textContent));
-  assert.deepEqual(items, ['Enter your unweighted GPA.', 'Enter your weighted GPA.', 'Add at least one college.',
+  // Weighted GPA is optional since 2026-12-06 (operator decision), so it has no message.
+  assert.deepEqual(items, ['Enter your unweighted GPA.', 'Add at least one college.',
     'Check the box to confirm your results will be shown publicly without your name.']);
   assert.equal(await p.getAttribute('#f-gpa', 'aria-invalid'), 'true');
   assert.equal(await p.textContent('#f-gpa-err'), 'Enter your unweighted GPA.');
   assert.match(await p.getAttribute('#f-gpa', 'aria-describedby'), /f-gpa-err/);
-  await p.click('#form-errors a[data-field="f-gpa-w"]');
-  assert.equal(await p.evaluate(() => document.activeElement.id), 'f-gpa-w');
+  await p.click('#form-errors a[data-field="f-consent"]');
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'f-consent');
   await p.fill('#f-gpa', '3.5');
   assert.equal(await p.$('#f-gpa-err'), null, 'fixing a field clears its message');
   assert.equal(posts, 0);
@@ -405,3 +406,81 @@ test('a pending college can be updated in one tap, and an interrupted list comes
 });
 
 module.exports = { driveForm, EXPECTED_ROW, EXPECTED_COLLEGES };
+
+// Operator decision 2026-12-06: weighted GPA is optional. A blank one is sent
+// as null, loads back blank, and every view leaves it out instead of reading
+// it as zero. Runs against the harness's own temporary database.
+test('weighted GPA is optional, and a blank one is never treated as zero anywhere', async () => {
+  const NAME = 'Synthetic Blankweight College';
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('cr_sid')) localStorage.setItem('cr_sid', 'synthetic-noweighted-0001'); localStorage.setItem('cr_stats_disclaimer_ack', '1'); });
+  const p = await ctx.newPage();
+  const posts = [];
+  p.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/submissions')) posts.push(r.postDataJSON()); });
+  await p.goto(h.baseUrl + '/?page=submit');
+  await rowsReady(p);
+  assert.match(await p.textContent('label[for="f-gpa-w"]'), /Optional/);
+  assert.equal(await p.$('label[for="f-gpa-w"] .req'), null, 'no required mark');
+  await p.fill('#f-gpa', '3.40');
+  await p.fill('#cn-0', NAME);
+  await p.keyboard.press('Tab'); await p.waitForTimeout(400);
+  await p.selectOption('#cd-0', 'Accepted');
+  await p.check('#f-consent');
+  await p.click('#submit-btn');
+  await p.waitForFunction(() => localStorage.getItem('cr_submitted') === '1');
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].colleges[0].gpa_weighted, null, 'blank is sent as null, not 0');
+
+  // Editing: the blank loads back blank, and saving again keeps it null.
+  await p.waitForSelector('#page-results.active');
+  await p.click('#nav-submit');
+  await p.waitForFunction(() => document.getElementById('submit-btn').textContent === 'Update Submission');
+  assert.equal(await p.inputValue('#f-gpa-w'), '');
+  await p.click('#submit-btn');
+  await p.waitForFunction(n => n === 2, posts.length, { polling: 100 }).catch(() => {});
+  await p.waitForSelector('#page-results.active');
+  assert.equal(posts.length, 2);
+  assert.equal(posts[1].colleges[0].gpa_weighted, null);
+
+  // Student profile: a dash, not 0.00.
+  await p.goto(h.baseUrl + '/?view=students&find=' + encodeURIComponent('Blankweight'));
+  await p.waitForSelector('.e-num');
+  const nums = await p.$$eval('.e-nums', l => l.map(x => x.textContent));
+  assert.equal(nums.length, 1);
+  assert.match(nums[0], /–\s*Weighted/);
+  assert.doesNotMatch(nums[0], /0\.00/);
+  // Sorting by weighted GPA, lowest first: blanks go last, not first as zeros would.
+  await p.goto(h.baseUrl + '/?view=students&by=weighted&dir=asc');
+  await p.waitForSelector('.e-nums');
+  assert.doesNotMatch(await p.textContent('.e-nums'), /–\s*Weighted/, "first profile has a weighted GPA");
+
+  // Weighted chart: the college has no weighted value, so it isn't plotted.
+  await p.goto(h.baseUrl + '/?chart=gpa&q=' + encodeURIComponent('Blankweight'));
+  await p.waitForSelector('#chart-main .chart-empty');
+  assert.equal(await p.$$eval('#chart-main .c-row:not(.c-axis)', l => l.length), 0);
+  assert.match(await p.textContent('#chart-main .chart-empty'), /don't include a weighted GPA/);
+  await p.click('#chart-main [data-action="chart-uw"]');
+  await p.waitForSelector('#chart-main .c-row:not(.c-axis)');
+  assert.match(await p.textContent('#chart-main'), /Blankweight/, 'on the unweighted axis it is plotted');
+
+  // College details: the unweighted GPA is listed, the weighted row isn't.
+  await p.goto(h.baseUrl + '/?college=' + encodeURIComponent(NAME));
+  await p.waitForSelector('.modal-rate');
+  const facts = await p.textContent('#college-modal-content');
+  assert.match(facts, /Unweighted GPA/);
+  assert.doesNotMatch(facts, /Weighted GPA\s*0/);
+
+  // Compare: beside a college with weighted GPAs, this one shows a dash.
+  await p.click('[data-compare-with]');
+  await p.waitForSelector('.cmp-table');
+  await p.selectOption('#cmp-b', { label: 'San Jose State' }).catch(async () => {
+    const opt = await p.$$eval('#cmp-b option', o => o.map(x => x.textContent).find(t => /San Jose/.test(t)));
+    await p.selectOption('#cmp-b', { label: opt });
+  });
+  await p.waitForFunction(() => document.querySelectorAll('.cmp-table thead th').length >= 2);
+  const row = await p.$$eval('.cmp-table tbody tr', l => l.map(r => [...r.children].map(c => c.textContent.trim())).find(c => /^Weighted GPA/.test(c[0])));
+  assert.ok(row, 'Compare has a weighted GPA row');
+  const col = (await p.$$eval('.cmp-table thead th', l => l.map(x => x.textContent))).findIndex(t => t.includes('Blankweight')) + 1;
+  assert.equal(row[col], '–');
+  await ctx.close();
+});

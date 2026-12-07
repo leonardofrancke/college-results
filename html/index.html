@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/schibsted-grotesk-latin-4c8b93f4.woff2" as="font" type="font/woff2" crossorigin>
 <link href="/fonts/fonts.css?v=30ee7434" rel="stylesheet">
-<link href="/app.css?v=e25f44fe" rel="stylesheet">
+<link href="/app.css?v=29705f81" rel="stylesheet">
 <script src="/boot.js?v=79f02bd6"></script>
 </head>
 <body>
@@ -48,7 +48,7 @@
     <a class="nav-link" href="/?view=numbers" data-page="results" data-view="numbers">Statistics</a>
   </div>
   <div class="nav-tools">
-    <button type="button" id="chat-fab" aria-expanded="false" aria-controls="chat-panel" title="Your question goes only to the site admins"><svg aria-hidden="true"><use href="#i-ask"/></svg><span>Ask a question</span></button>
+    <button type="button" id="chat-fab" aria-expanded="false" aria-controls="chat-panel" title="Your question goes only to the site admins"><svg aria-hidden="true"><use href="#i-ask"/></svg><span class="ask-t">Ask<span class="ask-more"> a question</span></span></button>
     <div class="display-menu">
     <button type="button" class="display-btn" id="display-btn" aria-expanded="false" aria-controls="display-pop" title="Text size and theme"><span aria-hidden="true">Aa</span><span class="display-w">Display</span><span class="sr-only">: text size and theme</span></button>
     <div class="display-pop" id="display-pop" hidden>
@@ -154,7 +154,7 @@
     </div>
     <div class="filters" id="filters">
       <div class="filters-in">
-        <h2 class="filters-h" id="schools-label">Kind of school</h2>
+        <h2 class="filters-h" id="schools-label">Kind of school <span class="filters-hint">numbers are students who applied</span></h2>
         <div class="filter-bar" id="college-filter-bar" role="group" aria-labelledby="schools-label"><button type="button" class="filter-pill" data-schools="All" aria-pressed="true">All<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="UCs" aria-pressed="false">UCs<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="CSUs" aria-pressed="false">CSUs<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Public" aria-pressed="false">Public<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Private" aria-pressed="false">Private<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="T20" aria-pressed="false">Top 20<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Ivies" aria-pressed="false">Ivies<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Community" aria-pressed="false">Community<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="Trade" aria-pressed="false">Trade<span class="n" aria-hidden="true"></span></button><button type="button" class="filter-pill" data-schools="LACs" aria-pressed="false">Liberal arts<span class="n" aria-hidden="true"></span></button></div>
       </div>
       <section class="slm-panel" id="slm-panel" aria-labelledby="slm-title">
@@ -265,8 +265,8 @@
     <div class="form-wrap">
       <h1 class="form-title" id="form-title">Add your college results</h1>
       <h2 class="form-lead" id="college-decisions-label">Add every college you applied to <span class="req" aria-hidden="true">*</span></h2>
-      <p class="form-subtitle" id="form-subtitle">Include acceptances, rejections, waitlists, and schools you're still waiting on. You can come back to add or update decisions.</p>
-      <div class="anon-note" id="anon-badge"><svg aria-hidden="true"><use href="#i-lock"/></svg>No name, email, or login — none are ever stored</div>
+      <p class="form-subtitle" id="form-subtitle">Include acceptances, rejections, waitlists, and schools you're still waiting on. You can come back in this browser to add or update decisions.</p>
+      <div class="anon-note" id="anon-badge"><svg aria-hidden="true"><use href="#i-lock"/></svg>No name, email, or login is asked for</div>
       <div class="success-msg" id="success-msg" role="status" aria-live="polite">Saved!</div>
       <div class="form-errors" id="form-errors" role="alert" tabindex="-1" hidden></div>
       <p class="draft-note" id="draft-note" hidden>Your unsaved changes are still here. Submit to save them.</p>
@@ -299,7 +299,7 @@
             <input type="number" inputmode="decimal" id="f-gpa" step="0.01" min="1" max="4" placeholder="1.0 – 4.0">
           </div>
           <div class="form-group">
-            <label for="f-gpa-w">Weighted GPA <span class="req">*</span></label>
+            <label for="f-gpa-w">Weighted GPA <span class="opt">Optional</span></label>
             <input type="number" inputmode="decimal" id="f-gpa-w" step="0.01" min="1" max="5" placeholder="1.0 – 5.0">
           </div>
         </div>
@@ -354,7 +354,7 @@
       </fieldset>
 
       <label class="form-check">
-        <input type="checkbox" id="f-consent"> I understand these results will be shown publicly on this site without my name. I can delete them from this browser at any time, or by emailing the site admin.
+        <input type="checkbox" id="f-consent"> I understand these results will be shown publicly on this site without my name, and that someone who knows me may recognize me from the combination of details I share. I can delete them from this browser at any time, or by emailing the site admin.
       </label>
 
       <button type="button" class="form-submit" id="submit-btn" onclick="submitForm()">Submit</button>
@@ -365,7 +365,7 @@
       </div>
 
       <div class="privacy-note">
-        <strong>Privacy</strong> — We never collect your name, email, or student ID. Your stats and decisions are shown publicly on this site without your name. A random ID stored in this browser is what lets you edit or delete your entry later, so deleting works only from this browser; if you clear it or switch devices, <a href="mailto:leonardo.francke@gmail.com">email the site admin</a> and we'll remove it. Skip any optional field you'd rather not share. This site is independent and student-built, not run by Live Oak High School or the district. <a href="/privacy.html">Full privacy policy</a>.
+        <strong>Privacy</strong> — We never ask for your name, email, or student ID. Your stats and decisions are shown publicly on this site without your name, but a distinctive mix of details (a rare college, your class rank, a recruited-athlete flag, your activities) can let someone who knows you recognize you. Skip any optional field you'd rather not share. A random ID stored in this browser is what lets you edit or delete your entry later, so that works only here: if you clear this site's data, close the private window you submitted from, or switch devices, you can't change or delete it yourself any more, and submitting again adds a second entry. Instead, <a href="mailto:leonardo.francke@gmail.com">email the site admin</a> with the colleges and decisions you entered and we'll delete it. This site is independent and student-built, not run by Live Oak High School or the district. <a href="/privacy.html">Full privacy policy</a>.
       </div>
     </div>
   </div>
@@ -386,18 +386,17 @@
   </div>
 </footer>
 
-<script src="/app.js?v=62227eda"></script>
+<script src="/app.js?v=57379aaa"></script>
 
 <!-- Celebration overlay -->
-<div id="celebration-overlay" aria-hidden="true">
-  <canvas id="celebration-canvas"></canvas>
+<div id="celebration-overlay" role="status" aria-hidden="true">
   <div class="cel-check-wrap">
-    <svg width="36" height="36" viewBox="0 0 36 36">
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
       <polyline class="cel-check-path" points="7,19 15,27 29,11"/>
     </svg>
   </div>
-  <div class="cel-title">Congratulations! 🎉</div>
-  <div class="cel-sub">Your results are in. Thanks for helping future Live Oak students.</div>
+  <div class="cel-title">Thanks for sharing your results.</div>
+  <div class="cel-sub">Your submission helps other Live Oak students make more informed college decisions.</div>
 </div>
 </body>
 </html>

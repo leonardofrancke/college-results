@@ -80,3 +80,23 @@ test('submission API requests pass through unchanged', async () => {
   assert.equal(missing.status, 404);
   assert.doesNotMatch(await missing.text(), /Page not found/, 'API 404s are the API\'s own, not the static 404 page');
 });
+
+// Privacy audit 2026-12-06: the policy says server logs don't hold IP
+// addresses. nginx writes the client address into error-log lines, and a
+// refused (rate-limited) request was logged at "error" level, so a burst of
+// questions put the sender's IP on disk. Refusals are now logged below the
+// error log's threshold; the limit itself still applies.
+test('rate limiting still refuses bursts, and no log line records the client address', async () => {
+  const fs = require('fs'), path = require('path');
+  const statuses = [];
+  for (let i = 0; i < 10; i++) {
+    const r = await get('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'Synthetic rate-limit check ' + i }) });
+    statuses.push(r.status);
+  }
+  assert.ok(statuses.includes(429), 'the questions limit still refuses a burst: ' + statuses.join(','));
+  await new Promise(r => setTimeout(r, 200));
+  for (const f of ['error.log', 'access.log']) {
+    const p = path.join(h.dir, f), log = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+    assert.doesNotMatch(log, /127\.0\.0\.1|client:/, `${f} records a client address:\n${log.slice(-600)}`);
+  }
+});

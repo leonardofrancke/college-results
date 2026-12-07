@@ -267,6 +267,7 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .filters { display: none; margin-top: .9rem; padding: 1.1rem 0 .4rem; border-top: 1px solid var(--line-2); }
 .filters.open { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: 1.25rem 2rem; animation: viewIn .2s var(--ease-out); }
 .filters-h { font-size: var(--t-sm); font-weight: 600; color: var(--text-2); margin-bottom: .55rem; letter-spacing: 0; }
+.filters-hint { margin-left: .35rem; font-weight: 400; color: var(--text-3); }
 .filter-bar, .stu-flags, .slm-active { overscroll-behavior-x: contain; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: .4rem; }
 .filter-pill.is-empty:not([aria-pressed="true"]) { color: var(--text-3); background: none; box-shadow: inset 0 0 0 1px var(--line); }
@@ -404,8 +405,13 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .chart-dot.is-over:not(:focus-visible), .strip-dot.is-over, .ghost-dot.is-over { opacity: 0; }
 .strip-dot:is(.d-Accepted, .d-Rejected, .d-Waitlisted) { stroke: var(--surface); }
 .chart-dot { transform-box: fill-box; transform-origin: center; }
-.chart-dot.off { opacity: .16; }
-.ghost-dot { opacity: .13; pointer-events: none; }
+/* Students outside your range are greyed out, not erased: neutral grey at a
+   strength that can still be seen (about 2:1), while the students in range
+   keep their colours. Shapes still tell the outcomes apart. */
+.chart-dot.off, .ghost-dot { opacity: .5; }
+.ghost-dot { pointer-events: none; }
+:is(.chart-dot.off, .ghost-dot):is(.d-Accepted, .d-Rejected, .d-Waitlisted) { fill: var(--text-3); }
+:is(.chart-dot.off, .ghost-dot).d-Pending { stroke: var(--text-3); }
 .chart-dot.pinned { stroke: var(--text); stroke-width: 3; }
 .chart-dot:focus { outline: none; }
 /* Focus on a mark: a surface halo under a focus-coloured ring, so it shows on
@@ -551,6 +557,17 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 /* A long group flows on into the next column rather than leaving the row empty; its heading stays with its first lines. */
 .e-grp.is-long { break-inside: auto; }
 .e-grp + .e-grp { margin-top: .75rem; }
+/* Wide lists: with more than one outcome, each outcome has its own column in
+   the same place on every card (accepted, waitlisted, rejected, pending), so
+   a column means the same thing all the way down the page. */
+@container (min-width: 66rem) {
+  .e-list.is-fixed { columns: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2rem; align-items: start; }
+  .e-list.is-fixed .e-grp + .e-grp { margin-top: 0; }
+  .e-list.is-fixed .e-grp[data-d="Accepted"] { grid-column: 1; }
+  .e-list.is-fixed .e-grp[data-d="Waitlisted"] { grid-column: 2; }
+  .e-list.is-fixed .e-grp[data-d="Rejected"] { grid-column: 3; }
+  .e-list.is-fixed .e-grp:is([data-d="Pending"], [data-d="none"]) { grid-column: 4; }
+}
 .e-grp[data-d="Accepted"] .e-gh { color: var(--green-text); }
 .e-grp[data-d="Waitlisted"] .e-gh { color: var(--wl-text); }
 .e-grp[data-d="Rejected"] .e-gh { color: var(--red-text); }
@@ -606,8 +623,8 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 .strip-dot { stroke-width: 1.25; }
 .strip-tick { font-size: 12px; fill: var(--text-3); }
 .cmp-strips { display: grid; gap: .3rem; margin-bottom: 1.3rem; }
-.cmp-strip { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 0 1rem; align-items: center; min-width: 0; }
-.cmp-strip-name { font-weight: 600; line-height: 1.2; overflow-wrap: break-word; }
+.cmp-strip { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 0 1rem; align-items: start; min-width: 0; }
+.cmp-strip-name { font-weight: 600; line-height: 1.2; overflow-wrap: break-word; margin-top: max(0px, calc(var(--cy, .6em) - .6em)); }
 .cmp-scroll { overflow-x: auto; }
 .cmp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--t-md); }
 .cmp-table th, .cmp-table td { padding: .5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; overflow-wrap: break-word; }
@@ -856,14 +873,13 @@ nav { position: sticky; top: 0; z-index: 70; min-height: var(--nav-min); backgro
 #celebration-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
 #celebration-overlay.visible { opacity: 1; pointer-events: all; }
 #celebration-overlay.fading { opacity: 0; }
-#celebration-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cel-check-wrap { width: 80px; height: 80px; border-radius: 50%; background: var(--sunk); display: flex; align-items: center; justify-content: center; margin-bottom: 28px; transform: scale(.9); opacity: 0; transition: transform .5s var(--ease-out), opacity .3s ease; }
 #celebration-overlay.visible .cel-check-wrap { transform: scale(1); opacity: 1; transition-delay: .1s; }
 .cel-check-path { stroke: var(--acc); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; fill: none; stroke-dasharray: 30; stroke-dashoffset: 30; transition: stroke-dashoffset .4s ease; }
 #celebration-overlay.visible .cel-check-path { stroke-dashoffset: 0; transition-delay: .4s; }
-.cel-title { max-width: 92vw; text-align: center; font-size: 1.9rem; font-weight: 750; letter-spacing: -.025em; margin-bottom: 10px; transform: translateY(16px); opacity: 0; transition: transform .45s var(--ease-out), opacity .45s ease; }
+.cel-title { max-width: 92vw; text-align: center; font-size: 1.6rem; font-weight: 650; letter-spacing: -.025em; margin-bottom: 10px; transform: translateY(16px); opacity: 0; transition: transform .45s var(--ease-out), opacity .45s ease; }
 #celebration-overlay.visible .cel-title { transform: none; opacity: 1; transition-delay: .25s; }
-.cel-sub { color: var(--text-3); text-align: center; max-width: 18rem; transform: translateY(12px); opacity: 0; transition: transform .45s var(--ease-out), opacity .45s ease; }
+.cel-sub { color: var(--text-2); text-align: center; max-width: 24rem; padding: 0 1rem; transform: translateY(12px); opacity: 0; transition: transform .45s var(--ease-out), opacity .45s ease; }
 #celebration-overlay.visible .cel-sub { transform: none; opacity: 1; transition-delay: .35s; }
 
 /* ── Footer ── */
@@ -922,7 +938,8 @@ footer strong { font-weight: 600; }
   .lede-how, .lede-long { display: none; }
 }
 @media (max-width: 680px) {
-  #chat-fab span, #theme-toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* "Ask" stays visible next to its icon; the rest of the name is for screen readers. */
+  #chat-fab .ask-more, #theme-toggle-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .nl-b { display: none; }
   .page-head { flex-wrap: nowrap; align-items: flex-end; gap: .5rem; }
   .page-title { font-size: var(--t-xl); }
@@ -1019,6 +1036,7 @@ footer strong { font-weight: 600; }
   .bar-track { grid-row: 2; grid-column: 1 / -1; margin-top: .25rem; }
   .pair-row { grid-template-columns: minmax(0, 1fr) auto; }
   .cmp-strip { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+  .cmp-strip-name { margin-top: 0; }
   .cmp-table { font-size: var(--t-sm); }
   .cmp-table th, .cmp-table td { padding: .5rem .3rem; }
   .pair-row span:last-child { grid-column: 1 / -1; text-align: left; }

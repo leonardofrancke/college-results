@@ -43,7 +43,7 @@
     <tbody>
       <tr><td>Students who shared</td><td>Students</td><td>Submission groups in the current view (school category and Students like you).</td></tr>
       <tr><td>Got into at least one</td><td>Students</td><td>Groups with at least one "Accepted" in the current view.</td></tr>
-      <tr><td>Four-year colleges said yes to</td><td>Applications</td><td>Accepted ÷ (accepted + rejected), at four-year colleges. Waitlisted and pending decisions are counted beside it, not in it. Community colleges are left out because they admit everyone; trade schools and entries with no college aren't counted either.</td></tr>
+      <tr><td>Four-year colleges admitted</td><td>Applications</td><td>Accepted ÷ (accepted + rejected), at four-year colleges. Waitlisted and pending decisions are counted beside it, not in it. Community colleges are left out because they admit everyone; trade schools and entries with no college aren't counted either.</td></tr>
       <tr><td>Average unweighted GPA</td><td>Students</td><td>One value per group. Groups without one are left out.</td></tr>
       <tr><td>Chart and college details: admitted</td><td>Applications</td><td>Accepted ÷ (accepted + rejected) for that college, with waitlisted and pending decisions shown separately. In the chart, acceptances stack above the line and every other answer below it. With the SAT axis, the chart plots only students who reported an SAT score.</td></tr>
       <tr><td>Compare</td><td>Applications</td><td>Same as college details, plus ranges over accepted applications only.</td></tr>
@@ -62,16 +62,16 @@
 
   <h2 id="outcomes">Waitlists, pending decisions and missing values</h2>
   <ul>
-    <li>Decisions are one of Accepted, Rejected, Waitlisted or Pending. There is no later update unless the student edits their entry.</li>
-    <li>Every admission rate on the site is the same calculation: accepted ÷ (accepted + rejected). Waitlisted and pending decisions aren't final, so they're shown as their own count instead of lowering the rate. A rate can't drift just because decisions are still out.</li>
-    <li>Optional fields (SAT, ACT, rank, essay rating, major) are often blank. Anything that uses them only covers the students who filled them in. The SAT chart, for example, only plots submissions that include an SAT score.</li>
+    <li>Decisions are one of Accepted, Rejected, Waitlisted or Pending. There is no later update unless the student edits their entry. The form has no separate Deferred option, so a deferred application is most likely entered as Pending, and counts as not decided yet.</li>
+    <li>Every admission rate on the site is the same calculation: accepted ÷ (accepted + rejected). Waitlisted and pending decisions aren't final, so they're shown as their own count instead of lowering the rate. A rate can't drift just because decisions are still out. Wherever a rate appears it's labelled "out of accepted + rejected", and the waitlisted and pending decisions it leaves out are listed beside it by name.</li>
+    <li>Optional fields (weighted GPA, SAT, ACT, rank, essay rating, major) are often blank. Anything that uses them only covers the students who filled them in. The SAT chart, for example, only plots submissions that include an SAT score.</li>
   </ul>
 
   <h2 id="completeness">Complete and partial lists</h2>
   <p>Since December 5, 2026 the form asks, optionally, how many colleges a student applied to, and shows "6 of 9 entered" while they fill it in. Students can save a partial list and add the rest later. Entries from before then, and students who skip the question, have no count, so the site can't yet tell how many lists are complete. Any list can leave colleges out, and students who choose to share may not be typical.</p>
 
   <h2 id="gpa">GPA</h2>
-  <p>The form asks for an unweighted GPA (1.0–4.0) and a weighted GPA (1.0–5.0). It doesn't say which grades, years or weighting rules to use, so students may have calculated them differently. Treat small GPA differences as noise.</p>
+  <p>The form asks for an unweighted GPA (1.0–4.0) and, optionally, a weighted GPA (1.0–5.0); weighted GPA was required until December 6, 2026. A blank weighted GPA is left out of every weighted figure, never counted as zero. It doesn't say which grades, years or weighting rules to use, so students may have calculated them differently. Treat small GPA differences as noise.</p>
 
   <h2 id="schools">School categories</h2>
   <p>Students type college names freely, so categories are worked out from the name: UC and CSU by name pattern; "Public" from a list of public universities plus name patterns; "Private" for four-year colleges that aren't on the public list; "Community" by a list of local community colleges or the school type the student picked; T20, Ivies and liberal arts colleges by exact name lists. Because these are name matches, a college spelled differently from the list (for example "Stanford University" instead of "Stanford") can land in a different category or none.</p>

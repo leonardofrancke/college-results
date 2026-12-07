@@ -320,12 +320,13 @@ function createApp(dbPath) {
     ? crypto.createHmac('sha256', salts.ANALYTICS_SALT).update(String(sid)).digest('hex').slice(0, 16)
     : null;
 
+  // A page view is the browser-ID digest and a time, nothing else. Until
+  // 2026-12-06 it also kept a hash of the User-Agent header, which nothing
+  // read; that is no longer collected (the column stays for older rows).
   app.post('/api/track', (req, res) => {
     const session_id = analyticsId(req.body && req.body.session_id);
-    const ua = req.headers['user-agent'] || '';
-    const ua_hash = crypto.createHash('sha256').update(ua).digest('hex').slice(0, 16);
-    db.run('INSERT INTO page_views (session_id, ua_hash) VALUES (?, ?)',
-      [session_id, ua_hash], err => {
+    db.run('INSERT INTO page_views (session_id) VALUES (?)',
+      [session_id], err => {
         if (err) console.error('Track error:', err);
         res.json({ ok: true });
       });

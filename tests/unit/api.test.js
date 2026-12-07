@@ -425,6 +425,20 @@ describe('analytics events', () => {
   });
 });
 
+describe('page views (privacy audit 2026-12-06)', () => {
+  test('store only a digest of the browser ID and a time: no user agent', async () => {
+    const res = await request(app).post('/api/track')
+      .set('User-Agent', 'Synthetic-Browser/1.0').send({ session_id: 'raw-browser-id' });
+    expect(res.status).toBe(200);
+    const rows = await new Promise((resolve, reject) =>
+      app._db.all('SELECT * FROM page_views', (err, r) => err ? reject(err) : resolve(r)));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].ua_hash).toBeNull();
+    expect(rows[0].session_id).toMatch(/^[0-9a-f]{16}$/);
+    expect(rows[0].session_id).not.toBe('raw-browser-id');
+  });
+});
+
 describe('admin login recovery', () => {
   const setup = (username, password, secret = 'test-secret') =>
     request(app).post('/api/admin/setup').set('x-admin-secret', secret).send({ username, password });

@@ -1,7 +1,7 @@
 {
-  "markup:#page-submit": "84ab0fc72f739899172295c7b98003dbc40391543e684efe7f41ada11f8b6568",
-  "markup:#celebration-overlay": "0b633c83d809442dff22aa5e86c048f5de31f9225c1198cf4f14d0574f06f1ff",
-  "css:submission-form-rules": "b219fe0782a33b7f0320a841ea8b34e6e58b92e9c23ace9a7160039d094f8568",
+  "markup:#page-submit": "9945bacbe097ded5e79257b85daff263a9bfd9d7a740c3004f674cb287bc867f",
+  "markup:#celebration-overlay": "5171c067c9a697ef80ffc59ca21e4dffdf546ee6c9a4b56587682b431312f1a2",
+  "css:submission-form-rules": "67deeedd51bb50f8d5673a0a44f94935e2a0c33fad91b832f3fb38d4d6f4fc2c",
   "js:session-id": "d92cbad2f0217723fe8a848c0f47cd0cd7bd61963ecf6e9535405c0c731c113d",
   "js:page-view-track-call": "1f189bd9edc1e902867066aa479072ec81efd68ddcfdb7def9c5a204a15938a8",
   "js:getKnownColleges": "a751ccac683fcc99103f5a603f1cee2149775aab469c3b2a3396bd39155367b7",
@@ -12,12 +12,12 @@
   "js:hideSuggestions": "aab21b03d4efc160852db7717dabb5574f7d224aae11ba4d81cd436e035e7f63",
   "js:showMajorSuggestions": "216796f847119ceff433ce06176a948331904eb4fed505d79d6129d4903225d8",
   "js:hideMajorSuggestions": "7e04c6f4135dfd5da288f448d8313cbdc015d012f21454896d985250a6ddfbd7",
-  "js:loadExistingSubmission": "edd20e0d8716622291a725b9ae70188b33be741aa581af3e60f7de4015376ac8",
-  "js:submitForm": "37c0b6a07595eb68e93eef29498b34bd77f588e17e5debbc2123499e7044a72f",
+  "js:loadExistingSubmission": "bd8e2c6e4c16d3b8df1fe8a679df6377df8c13033037128119a5980f23282c42",
+  "js:submitForm": "ea39f2a1368c7dd5cf7205046ebf7920dd59e5432f4ae66a3b3c7e3d04b6f09a",
   "js:deleteSubmission": "3eedd79e77dbb378c52d4059243efb17e894000db82d6aa385fa91cd7f36f690",
   "js:trackEvent": "18b18798f9d337d168ac81f8229894d637ff2d62fa561af6d150a207cd624806",
-  "js:showCelebration": "ca1913882b8d07cae09ba02832142a7281c3d1f5a3deba21e0c12bc3002fddd2",
-  "server:submission-and-tracking-routes": "643c3cf20479dfcf4b93f9d71065e393624b7d713e07f9397e4787d8f8d64d39",
+  "js:showCelebration": "feabfd1445b6286bcb29fa1373638f8218963b4d2ccbf79a95599cdd1488b1fc",
+  "server:submission-and-tracking-routes": "e2278ce0be00689305542440f346b3c4c389ac5cdd2d5e95b6c7d129f4c7e160",
   "server:question-route": "7405f34c9e83a6d9509f534695d2d71d6b107a9370ced3d73815d8ea55ec1810",
   "server:input-cleaning": "0ffdc549b8bb27d1686b491ed2936351df340b5092bdb425e8372408029aec9d"
 }

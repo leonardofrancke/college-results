@@ -62,7 +62,7 @@ async function start(opts = {}) {
   let conf = fs.readFileSync(path.join(ROOT, 'nginx.conf'), 'utf8');
   const swap = (from, to) => { if (!conf.includes(from)) throw new Error('nginx.conf no longer contains: ' + from); conf = conf.split(from).join(to); };
   swap('user nginx;', '');
-  swap('error_log /var/log/nginx/error.log warn;', `error_log ${dir}/error.log warn;`);
+  swap('error_log /var/log/nginx/error.log error;', `error_log ${dir}/error.log error;`);
   swap('pid /var/run/nginx.pid;', `pid ${dir}/nginx.pid;`);
   swap('include /etc/nginx/mime.types;', `include ${mimeTypes(nginx)};\n    client_body_temp_path ${dir}/cb; proxy_temp_path ${dir}/px; fastcgi_temp_path ${dir}/fc; uwsgi_temp_path ${dir}/uw; scgi_temp_path ${dir}/sc;`);
   swap('access_log /var/log/nginx/access.log privacy;', `access_log ${dir}/access.log privacy;`);
